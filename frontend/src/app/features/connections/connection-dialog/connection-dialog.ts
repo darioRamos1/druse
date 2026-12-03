@@ -217,11 +217,12 @@ export class ConnectionDialog {
   readonly connection = input<SavedConnection | null>(null);
 
   /** Editar solo guarda; pedir una contraseña pendiente permite abrir la sesión. */
-  readonly purpose = input<'edit' | 'connect'>('edit');
+  readonly purpose = input<'edit' | 'connect' | 'report'>('edit');
   readonly activateSession = input(true);
 
   readonly closed = output<void>();
   readonly connected = output<void>();
+  readonly registered = output<SavedConnection>();
 
   /** Está editando un perfil que ya existía. */
   protected readonly editing = computed(() => this.connection() !== null);
@@ -656,6 +657,23 @@ export class ConnectionDialog {
     this.feedback.set(null);
 
     try {
+      if (this.purpose() === 'report') {
+        const probe = await this._store.testConnection(form);
+        if (!probe.ok) {
+          this.feedbackKind.set('error');
+          this.feedback.set(probe.message);
+          return;
+        }
+        const profile = await this._store.registerConnection(form);
+        if (!profile) {
+          this.feedbackKind.set('error');
+          this.feedback.set(this._store.notice() ?? this._i18n.t('connection.saveFailed'));
+          return;
+        }
+        this.registered.emit(profile);
+        this.closed.emit();
+        return;
+      }
       const connected = this.activateSession()
         ? await this._store.connect(form)
         : await this._store.connect(form, false);
@@ -696,6 +714,7 @@ export class ConnectionDialog {
   }
 
   protected close(): void {
+    if (this.purpose() === 'report' && this.connecting()) return;
     this.closed.emit();
   }
 

@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Druse.Application.Connections;
 using Druse.Domain;
+using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Druse.IntegrationTests;
@@ -134,6 +135,38 @@ public sealed class ReportDatasetEndpointTests(DruseApiFactory factory) : IClass
 
         Assert.Equal(0, list.GetProperty("databases").GetArrayLength());
         Assert.Equal("connection-missing", list.GetProperty("failureCode").GetString());
+    }
+
+    [Fact]
+    public async Task LaVistaPreviaSqliteLeeElArchivoRegistradoAlElegirSuBasePrincipal()
+    {
+        using var scope = factory.Services.CreateScope();
+        var paths = scope.ServiceProvider.GetRequiredService<Druse.Platform.Abstractions.IAppPaths>();
+        var archivo = Path.Combine(paths.DataDirectory, $"{Guid.NewGuid():N}.db");
+        using (var sqlite = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = archivo, Pooling = false }.ToString()))
+        {
+            await sqlite.OpenAsync();
+            using var command = sqlite.CreateCommand();
+            command.CommandText = "CREATE TABLE rol (nombre TEXT); INSERT INTO rol VALUES ('Ventas')";
+            await command.ExecuteNonQueryAsync();
+        }
+
+        var perfil = new ConnectionProfile
+        {
+            Id = Guid.NewGuid(), Name = "Roles", Engine = DatabaseEngine.Sqlite,
+            Database = archivo, Host = "", Port = 0, Username = "",
+        };
+        var saved = scope.ServiceProvider.GetRequiredService<SavedConnectionService>();
+        await saved.SaveAsync(perfil, null, storePassword: false, CancellationToken.None);
+        using var client = factory.CreateAuthenticatedClient();
+        var list = await client.GetFromJsonAsync<JsonElement>($"/api/reports/connections/{perfil.Id}/databases");
+        var principal = Assert.Single(list.GetProperty("databases").EnumerateArray()).GetString();
+        Assert.Equal("main", principal);
+        var dataset = new DatasetRequest("Roles", [new SourceRequest("Roles", perfil.Id, principal!, "Sql", "SELECT nombre FROM rol", null)], null);
+        var preview = await PreviewAsync(client, dataset);
+        var source = Assert.Single(preview.GetProperty("sources").EnumerateArray());
+        Assert.True(source.GetProperty("succeeded").GetBoolean(), source.GetProperty("message").GetString());
+        Assert.Equal("Ventas", Assert.Single(source.GetProperty("sampleRows").EnumerateArray())[0].GetString());
     }
 
     [RequiresTwoEnginesFact]

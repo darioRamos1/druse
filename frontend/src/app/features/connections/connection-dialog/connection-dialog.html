@@ -529,7 +529,7 @@
          serviría para perderlo sin querer. -->
     @if (!editing()) {
       <label class="checkbox">
-        <input type="checkbox" [(ngModel)]="save" />
+        <input type="checkbox" [(ngModel)]="save" [disabled]="purpose() === 'report'" />
         <span>
           {{ 'connection.save' | t }}
           <span class="checkbox__hint">{{ 'connection.saveHint' | t }}</span>
@@ -604,7 +604,7 @@
       </button>
     }
     <span class="foot__spacer"></span>
-    <button type="button" class="btn" (click)="close()">{{ 'common.cancel' | t }}</button>
+    <button type="button" class="btn" (click)="close()" [disabled]="purpose() === 'report' && connecting()">{{ 'common.cancel' | t }}</button>
     @if (editing() && purpose() === 'edit') {
       <!-- Guardar y conectar son cosas distintas: quien corrige el puerto de una
            conexión de producción no está pidiendo entrar en ella. -->
@@ -612,8 +612,8 @@
         {{ (saving() ? 'connection.saving' : 'connection.saveChanges') | t }}
       </button>
     } @else {
-      <button type="button" class="btn btn--primary" [disabled]="connecting()" (click)="connect()">
-        {{ (connecting() ? 'connection.connecting' : 'connection.connect') | t }}
+      <button type="button" class="btn btn--primary" [disabled]="connecting() || testing() || testingTunnel()" (click)="connect()">
+        {{ (connecting() ? 'connection.connecting' : purpose() === 'report' ? 'reports.source.register' : 'connection.connect') | t }}
       </button>
     }
   </footer>

@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { comprobarTresTablas } from '../support/query-canvas';
 
 import {
   abrir,
@@ -591,6 +592,20 @@ test.describe('SQLite de punta a punta', () => {
       await page.screenshot({
         path: join(BARRIDO, 'query-builder-narrow.png'),
       });
+    }
+  });
+
+  test('el lienzo permite elegir la referencia entre tres tablas', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await abrir(page);
+    await hastaLasTablas(page);
+    await menuDeNodo(page, 'pedidos');
+    await page.getByRole('menuitem', { name: 'Componer consulta', exact: true }).click();
+    const builder = page.locator('app-query-builder');
+    await comprobarTresTablas(page, builder, 'clientes');
+    if (process.env['DRUSE_BARRIDO_DIR']) {
+      mkdirSync(BARRIDO, { recursive: true });
+      await page.screenshot({ path: join(BARRIDO, 'query-builder-three-tables.png') });
     }
   });
 

@@ -4,7 +4,7 @@
 -->
 <div class="backdrop" (document:keydown.escape)="close()"></div>
 
-<section class="dialog" role="dialog" aria-labelledby="reports-title">
+<section class="dialog" role="dialog" aria-labelledby="reports-title" [inert]="registering()">
   <header class="head">
     <button
       type="button"
@@ -318,6 +318,10 @@
             <h3 class="empty__title">{{ 'reports.empty.title' | t }}</h3>
             @if (connections().length === 0) {
               <p class="empty__text">{{ 'reports.empty.noConnections' | t }}</p>
+              <button type="button" class="button button--primary" (click)="registering.set(true)">
+                <app-icon name="plus" [size]="11" />
+                {{ 'results.welcome.create' | t }}
+              </button>
             } @else {
               <p class="empty__text">{{ 'reports.empty.text' | t }}</p>
               <button type="button" class="button button--primary" (click)="addSource()">
@@ -519,6 +523,9 @@
             </div>
 
             @if (current(); as source) {
+              @if (!canAddSource()) {
+                <p class="field__hint">{{ 'reports.source.tablesHint' | t }}</p>
+              }
               <label class="field">
                 <span class="field__label">{{ 'reports.source.alias' | t }}</span>
                 <input
@@ -886,6 +893,12 @@
     (applied)="createFromTemplate($event)"
     (closed)="galleryOpen.set(false)"
   />
+}
+
+@defer (when registering()) {
+  @if (registering()) {
+    <app-connection-dialog purpose="report" (registered)="useRegistered($event)" (closed)="registering.set(false)" />
+  }
 }
 
 <!-- Encima de todo: el compositor de la fuente que se está editando. -->

@@ -45,6 +45,8 @@ import { TemplateIdentity, instantiateTemplate } from '../report-template-model'
 import { emptyDashboard } from '../report-dashboard-model';
 import { DatabaseEngine, DatabaseObject, ServerMessage } from '../../../shared/models/workspace';
 import { QueryBuilder } from '../../query-builder/query-builder/query-builder';
+import { ConnectionDialog } from '../../connections/connection-dialog/connection-dialog';
+import { SavedConnection } from '../../../shared/models/workspace';
 import { ReportIdentityEditor } from '../report-identity-editor/report-identity-editor';
 import { emptyIdentity } from '../report-identity-model';
 import { failureText, serverText } from '../report-messages';
@@ -116,6 +118,7 @@ function wideLayout(): boolean {
     Icon,
     NgTemplateOutlet,
     QueryBuilder,
+    ConnectionDialog,
     ReportDashboard,
     ReportIdentityEditor,
     ReportTemplateGallery,
@@ -132,6 +135,7 @@ export class ReportBuilder {
   private readonly _workbench = viewChild(ReportWorkbench);
 
   readonly closed = output<void>();
+  protected readonly registering = signal(false);
 
   protected readonly datasets = signal<readonly ReportDataset[]>([]);
   protected readonly loadingList = signal(true);
@@ -397,7 +401,7 @@ export class ReportBuilder {
   protected close(): void {
     // Con el compositor abierto, Escape es suyo. Este diálogo registra su escucha
     // antes que el compositor, así que la ve primero y aquí la deja pasar.
-    if (this.composing()) {
+    if (this.composing() || this.registering()) {
       return;
     }
 
@@ -482,7 +486,11 @@ export class ReportBuilder {
 
   // --- Fuentes ---------------------------------------------------------------
 
-  protected addSource(): void {
+  protected useRegistered(profile: SavedConnection): void {
+    this.addSource(profile.id, profile.database);
+  }
+
+  protected addSource(connectionId?: string, preferredDatabase?: string): void {
     if (!this.canAddSource()) {
       return;
     }
@@ -490,7 +498,7 @@ export class ReportBuilder {
     // La segunda fuente arranca en la misma conexión que la primera: es lo más
     // probable cuando se cruzan dos bases del mismo servidor.
     const first = this.sources()[0];
-    const connection = first?.connectionId ?? this.connections()[0]?.id ?? '';
+    const connection = connectionId ?? first?.connectionId ?? this.connections()[0]?.id ?? '';
     const source = newSource(
       nextAlias(this.sources(), this._i18n.t('reports.source.defaultAlias')),
       connection,
@@ -506,7 +514,7 @@ export class ReportBuilder {
     this.inspectorOpen.set(true);
 
     if (connection) {
-      void this.loadOptions(connection);
+      void this.loadOptions(connection, preferredDatabase);
     }
   }
 
@@ -763,7 +771,7 @@ export class ReportBuilder {
     return this._options().get(connectionId) ?? EMPTY_OPTIONS;
   }
 
-  private async loadOptions(connectionId: string): Promise<void> {
+  private async loadOptions(connectionId: string, preferredDatabase?: string): Promise<void> {
     if (!connectionId || this._options().get(connectionId)?.loading) {
       return;
     }
@@ -783,8 +791,10 @@ export class ReportBuilder {
       // Si la conexión solo tiene una base, no hay nada que preguntar.
       const source = this.current();
 
-      if (source?.connectionId === connectionId && !source.database && databases.length === 1) {
-        this.chooseDatabase(databases[0]);
+        if (source?.connectionId === connectionId && !source.database) {
+          const database = preferredDatabase && databases.includes(preferredDatabase)
+            ? preferredDatabase : databases.length === 1 ? databases[0] : '';
+          if (database) this.chooseDatabase(database);
       }
     } catch (error) {
       this.setOptions(connectionId, { ...EMPTY_OPTIONS, error: describeError(error, this._i18n) });

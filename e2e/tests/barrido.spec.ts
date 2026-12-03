@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { abrir, apuntarPestana, conectar, ejecutar, escribirSql, situarCursor } from '../support/druse';
 import { medir } from '../support/medir';
+import { comprobarTresTablas } from '../support/query-canvas';
 import {
   METAS_SQL,
   VENTAS_SQL,
@@ -716,6 +717,11 @@ test.describe('barrido visual', () => {
           name: 'ejemplo.csv', mimeType: 'text/csv', buffer: Buffer.from('id\n'),
         });
         await foto(page, '13aa-importar-pendiente-de-analizar', dialogo.locator('.dialog'));
+      }
+      if (selector === 'app-query-builder') {
+        await comprobarTresTablas(page, dialogo, 'ciudad');
+        await foto(page, '13bb-uniones-tres-tablas', dialogo.locator('.dialog').first());
+        await dialogo.getByRole('button', { name: 'Cancelar', exact: true }).last().click();
       }
       await cerrar(page, dialogo, nombre);
     }

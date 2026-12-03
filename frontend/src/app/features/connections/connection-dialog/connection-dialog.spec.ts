@@ -77,6 +77,7 @@ describe('ConnectionDialog', () => {
     connectionDatabases: vi.fn(),
     connect: vi.fn(),
     saveConnection: vi.fn(),
+    registerConnection: vi.fn(),
   };
 
   beforeEach(async () => {
@@ -99,6 +100,36 @@ describe('ConnectionDialog', () => {
 
     fixture = TestBed.createComponent(ConnectionDialog);
     fixture.detectChanges();
+  });
+
+  it('en Reportes conserva el formulario tras un error y entrega solo el perfil que pudo guardar', async () => {
+    fixture.componentRef.setInput('purpose', 'report');
+    fixture.detectChanges();
+    setInput(0, 'Ventas');
+    setInput(4, 'analista');
+    const registered = vi.fn();
+    const closed = vi.fn();
+    fixture.componentInstance.registered.subscribe(registered);
+    fixture.componentInstance.closed.subscribe(closed);
+    const submit = () => button('Guardar y usar en el reporte').click();
+    store.testConnection.mockResolvedValueOnce({ok:false, message:'Revisa el usuario'});
+    submit();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(store.registerConnection).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.querySelector('.feedback').textContent).toContain('Revisa el usuario');
+    store.registerConnection.mockResolvedValueOnce(null);
+    submit();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(closed).not.toHaveBeenCalled();
+    expect(registered).not.toHaveBeenCalled();
+    store.registerConnection.mockResolvedValueOnce({id:'ventas'});
+    submit();
+    await fixture.whenStable();
+    expect(registered).toHaveBeenCalledWith({id:'ventas'});
+    expect(closed).toHaveBeenCalledTimes(1);
+    expect(store.connect).not.toHaveBeenCalled();
   });
 
   it('marca los campos obligatorios antes de llamar a la API', async () => {

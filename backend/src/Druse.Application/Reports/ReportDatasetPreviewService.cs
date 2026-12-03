@@ -197,8 +197,12 @@ public sealed class ReportDatasetPreviewService(
         TypedQueryResult data;
         try
         {
-            data = await queries.ReadAsync(
-                profile with { Database = source.Database }, credentials, ssh, source.Sql, cancellationToken);
+            // El catálogo de SQLite llama «main» al archivo abierto. El proveedor
+            // necesita su ruta para abrir la sesión independiente del reporte.
+            var useRegisteredFile = profile.Engine == DatabaseEngine.Sqlite
+                && string.Equals(source.Database, "main", StringComparison.OrdinalIgnoreCase);
+            var sourceProfile = useRegisteredFile ? profile : profile with { Database = source.Database };
+            data = await queries.ReadAsync(sourceProfile, credentials, ssh, source.Sql, cancellationToken);
         }
         catch (Exception exception) when (exception is NotSupportedException or UnsupportedEngineException)
         {

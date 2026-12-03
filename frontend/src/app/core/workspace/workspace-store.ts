@@ -736,19 +736,7 @@ export class WorkspaceStore {
 
         const restored = saved
           .filter((profile) => !liveIds.has(profile.id))
-          .map<ConnectionSummary>((profile) => ({
-            id: profile.id,
-            name: profile.name,
-            engine: profile.engine,
-            state: 'disconnected',
-            expanded: false,
-            environment: profile.environment,
-            readOnly: profile.readOnly,
-            saved: true,
-            hasStoredPassword: profile.hasStoredPassword,
-            database: profile.database,
-            authentication: profile.authentication ?? 'password',
-          }));
+          .map(disconnectedProfile);
 
         return [...live, ...restored];
       });
@@ -1937,6 +1925,14 @@ export class WorkspaceStore {
     return true;
   }
 
+  async registerConnection(form: ConnectionForm): Promise<SavedConnection | null> {
+    const saved = await this.persist(form, crypto.randomUUID());
+    if (saved) {
+      this._connectionStore.update((current) => [...current, disconnectedProfile(saved)]);
+    }
+    return saved;
+  }
+
   /**
    * Guarda los cambios de un perfil sin abrir sesión.
    *
@@ -2827,6 +2823,22 @@ function asRejection(error: unknown): QueryRejected | null {
   }
 
   return null;
+}
+
+function disconnectedProfile(profile: SavedConnection): ConnectionSummary {
+  return {
+    id: profile.id,
+    name: profile.name,
+    engine: profile.engine,
+    state: 'disconnected',
+    expanded: false,
+    environment: profile.environment,
+    readOnly: profile.readOnly,
+    saved: true,
+    hasStoredPassword: profile.hasStoredPassword,
+    database: profile.database,
+    authentication: profile.authentication ?? 'password',
+  };
 }
 
 function describeVersion(engine: string, serverVersion: string): string {
