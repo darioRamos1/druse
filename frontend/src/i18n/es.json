@@ -549,6 +549,8 @@
   "whatsNew.v1_31_1.sqliteFileFirst": "Al registrar SQLite eliges primero el archivo, y su nombre se propone como nombre de la conexión.",
   "whatsNew.v1_31_2.paletteGroups": "La paleta (Ctrl+K) agrupa lo que encuentra en pestañas, comandos, fragmentos, conexiones y tablas.",
   "whatsNew.v1_31_2.paletteHomonyms": "Las tablas con el mismo nombre muestran su conexión, base y esquema junto al nombre, y las pestañas iguales su posición y la primera línea de su SQL.",
+  "whatsNew.v1_31_3.sqliteCatalog": "Con SQLite, la paleta y el autocompletado conocen las tablas en cuanto conectas, sin desplegar el árbol.",
+  "whatsNew.v1_31_3.tabReturn": "Al volver a una pestaña de tabla, el árbol marca de qué tabla sale, y si la eliges en la paleta el cursor vuelve a su editor.",
   "connection.saving": "Guardando…",
   "connection.searchDatabases": "Buscar bases de datos",
   "connection.searching": "Buscando…",

@@ -1644,6 +1644,17 @@ export class AppShell {
   }
 
   // --- Pestañas --------------------------------------------------------------
+  /**
+   * Vuelve a una pestaña elegida en la paleta, con el cursor en su editor.
+   *
+   * El foco se da tras pintar: antes, la paleta todavía está en pantalla y el
+   * editor no ha cambiado de pestaña, y el foco se perdía al retirarla.
+   */
+  protected selectTabFromPalette(id: string): void {
+    this.selectTab(id);
+    afterNextRender(() => this.focusEditor(), { injector: this.injector });
+  }
+
   protected selectTab(id: string): void {
     if (this._store.selectTab(id)) {
       this.executionError.set(null);

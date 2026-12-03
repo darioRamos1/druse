@@ -694,7 +694,7 @@ dependencies = [
 
 [[package]]
 name = "druse"
-version = "1.31.2"
+version = "1.31.3"
 dependencies = [
  "base64 0.23.1",
  "dirs",

@@ -150,11 +150,35 @@ export class WorkspaceStore {
 
   // --- Explorador ------------------------------------------------------------
 
-  /** Árbol aplanado, listo para pintar. */
-  readonly explorerNodes = this._explorer.nodes;
+  /**
+   * El árbol aplanado y listo para pintar, con la tabla de la pestaña activa
+   * marcada.
+   *
+   * Al volver a una pestaña de tabla se ve en el árbol de dónde sale; con dos
+   * `usuario` de bases distintas, es la forma de confirmar que es la buena sin
+   * leer la barra de la pestaña.
+   */
+  readonly explorerNodes = computed(() => this.markActiveTable(this._explorer.nodes()));
 
-  /** Todo el árbol cargado, con las ramas plegadas dentro. */
-  readonly catalogNodes = this._explorer.catalogNodes;
+  /**
+   * Todo el árbol cargado, con las ramas plegadas dentro.
+   *
+   * Lleva la misma marca: es lo que pinta el árbol mientras hay un filtro escrito.
+   */
+  readonly catalogNodes = computed(() => this.markActiveTable(this._explorer.catalogNodes()));
+
+  private markActiveTable(nodes: readonly ExplorerNode[]): readonly ExplorerNode[] {
+    const tab = this._tabStore.active();
+    const table = tab?.sourceTable;
+    if (!table || !tab.connectionId) return nodes;
+    return nodes.map((node) =>
+      node.connectionId === tab.connectionId &&
+      node.source.id === table.id &&
+      (node.source.database ?? '') === (table.database ?? '')
+        ? { ...node, selected: true }
+        : node,
+    );
+  }
 
   readonly searchableRelations = this._explorer.searchableRelations;
 

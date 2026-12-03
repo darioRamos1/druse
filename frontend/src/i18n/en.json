@@ -549,6 +549,8 @@
   "whatsNew.v1_31_1.sqliteFileFirst": "When registering SQLite you choose the file first, and its name is suggested as the connection name.",
   "whatsNew.v1_31_2.paletteGroups": "The palette (Ctrl+K) groups what it finds into tabs, commands, snippets, connections and tables.",
   "whatsNew.v1_31_2.paletteHomonyms": "Tables with the same name show their connection, database and schema next to the name, and identical tabs show their position and the first line of their SQL.",
+  "whatsNew.v1_31_3.sqliteCatalog": "With SQLite, the palette and autocomplete know your tables as soon as you connect, without expanding the tree.",
+  "whatsNew.v1_31_3.tabReturn": "When you return to a table tab, the tree marks which table it comes from, and picking it in the palette puts the cursor back in its editor.",
   "connection.saving": "Saving…",
   "connection.searchDatabases": "Find databases",
   "connection.searching": "Searching…",

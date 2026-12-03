@@ -568,7 +568,11 @@ export default class CommandPalette implements AfterViewInit {
           return;
       }
     } else if (item.kind === 'tab') {
+      // El foco va al editor de la pestaña elegida, no a donde estaba antes de
+      // abrir la paleta: quien vuelve a una consulta va a seguir escribiéndola.
+      this.closeWithoutRestoringFocus();
       this.activateTab.emit(item.tab.id);
+      return;
     } else if (item.kind === 'connection') {
       this.activateConnection.emit(item.connection.id);
     } else if (item.kind === 'snippet') {
