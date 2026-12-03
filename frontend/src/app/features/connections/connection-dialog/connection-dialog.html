@@ -571,10 +571,27 @@
       </label>
     }
 
-    @if (feedback(); as message) {
-      <p class="feedback" [attr.data-kind]="feedbackKind()" role="status">{{ message }}</p>
-    }
   </div>
+
+  <!--
+    Fuera del cuerpo que se desplaza: el resultado de una prueba y lo que se va
+    a guardar se leen junto al botón que lo decide, aunque el formulario largo
+    deje el final fuera de la vista.
+  -->
+  <section class="summary" [attr.aria-label]="'connection.summary.label' | t">
+    @if (feedback(); as message) {
+      <p class="feedback" [attr.data-kind]="feedbackKind()" role="status">
+        {{ message }}
+        @if (feedbackKind() === 'error' && retryHint(); as hint) {
+          <span class="feedback__retry">{{ hint }}</span>
+        }
+      </p>
+    }
+    <p class="summary__line" [attr.title]="destination()">{{ destination() }}</p>
+    @if (savePlan(); as plan) {
+      <p class="summary__line summary__line--save">{{ plan }}</p>
+    }
+  </section>
 
   <footer class="foot">
     <button

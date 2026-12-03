@@ -1683,8 +1683,16 @@ export class WorkspaceStore {
    * La contraseña se pasa al gateway y no se guarda en ningún sitio: si el
    * usuario cierra y reabre, vuelve a pedirse. El almacén seguro llega en la
    * Fase 3.
+   *
+   * `onSaved` recibe el perfil que quedó guardado aunque después falle la
+   * conexión: quien corrige el dato y reintenta debe actualizar ese mismo
+   * perfil, no crear otro igual al lado.
    */
-  async connect(form: ConnectionForm, activate = true): Promise<boolean> {
+  async connect(
+    form: ConnectionForm,
+    activate = true,
+    onSaved?: (id: string) => void,
+  ): Promise<boolean> {
     let id = form.id ?? crypto.randomUUID();
 
     // Guardar el perfil antes de conectar hace que sobreviva aunque la conexión
@@ -1695,6 +1703,7 @@ export class WorkspaceStore {
 
       if (saved) {
         id = saved.id;
+        onSaved?.(id);
       }
     }
 

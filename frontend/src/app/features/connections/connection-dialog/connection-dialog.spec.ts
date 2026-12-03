@@ -486,6 +486,8 @@ describe('ConnectionDialog', () => {
           environment: 'production',
           readOnly: true,
         }),
+        true,
+        expect.any(Function),
       );
       expect(store.saveConnection).not.toHaveBeenCalled();
       expect(closed).toHaveBeenCalledOnce();
@@ -513,7 +515,11 @@ describe('ConnectionDialog', () => {
       button('Conectar').click();
       await fixture.whenStable();
 
-      expect(store.connect).toHaveBeenCalledWith(expect.objectContaining({ id: saved.id }), false);
+      expect(store.connect).toHaveBeenCalledWith(
+        expect.objectContaining({ id: saved.id }),
+        false,
+        expect.any(Function),
+      );
       expect(connected).toHaveBeenCalledOnce();
     });
 
@@ -803,6 +809,88 @@ describe('ConnectionDialog', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.advanced').hidden).toBe(false);
     expect(store.testConnection).not.toHaveBeenCalled();
+  });
+
+  describe('resumen junto al botón', () => {
+    const summary = () =>
+      (fixture.nativeElement as HTMLElement).querySelector('.summary')!.textContent!;
+
+    it('dice adónde se conecta y qué se guardará', () => {
+      setInput(0, 'Ventas');
+      setInput(3, 'tienda');
+
+      expect(summary()).toContain('Destino: 127.0.0.1:5432 · tienda');
+      expect(summary()).toContain(
+        'Se guardará el perfil «Ventas» y la contraseña en Administrador de credenciales.',
+      );
+
+      fixture.componentInstance['storePassword'].set(false);
+      fixture.detectChanges();
+      expect(summary()).toContain('sin la contraseña');
+
+      fixture.componentInstance['save'].set(false);
+      fixture.detectChanges();
+      expect(summary()).toContain('No se guardará');
+    });
+
+    it('sin almacén del sistema no promete guardar la contraseña', () => {
+      store.secretStore.set({ available: false, description: 'Sin llavero' });
+      setInput(0, 'Ventas');
+
+      expect(summary()).toContain('sin la contraseña');
+      store.secretStore.set({ available: true, description: 'Administrador de credenciales' });
+    });
+
+    it('en SQLite el destino es el archivo', () => {
+      button('SQLite').click();
+      fixture.detectChanges();
+
+      expect(summary()).toContain('Destino: falta elegir el archivo');
+      expect(summary()).not.toContain('contraseña');
+    });
+  });
+
+  it('si conectar falla tras guardar, reintentar actualiza ese mismo perfil', async () => {
+    store.connect.mockImplementationOnce(
+      async (_form: unknown, _activate: boolean, onSaved: (id: string) => void) => {
+        onSaved('perfil-guardado');
+        return false;
+      },
+    );
+    store.notice.set('Contraseña incorrecta');
+    setInput(0, 'Ventas');
+    setInput(4, 'analista');
+
+    button('Conectar').click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const feedback = fixture.nativeElement.querySelector('.feedback').textContent;
+    expect(feedback).toContain('Contraseña incorrecta');
+    expect(feedback).toContain('El perfil ya quedó guardado');
+    expect(store.connect.mock.calls[0][0].id).toBeUndefined();
+
+    store.notice.set(null);
+    button('Conectar').click();
+    await fixture.whenStable();
+
+    expect(store.connect.mock.calls[1][0]).toEqual(
+      expect.objectContaining({ id: 'perfil-guardado', name: 'Ventas' }),
+    );
+  });
+
+  it('una prueba fallida avisa de que aún no se ha guardado nada', async () => {
+    store.testConnection.mockResolvedValueOnce({ ok: false, message: 'Servidor inalcanzable' });
+    setInput(0, 'Ventas');
+    setInput(4, 'analista');
+
+    button('Probar conexión').click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.feedback').textContent).toContain(
+      'Todavía no se ha guardado nada',
+    );
   });
 
   function button(label: string): HTMLButtonElement {

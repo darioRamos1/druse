@@ -446,6 +446,76 @@ export class ConnectionDialog {
   /** Guardando los cambios de un perfil existente. */
   protected readonly saving = signal(false);
 
+  /**
+   * El perfil nuevo que ya se guardó en un intento de conectar que falló.
+   *
+   * Conectar guarda antes de abrir la sesión para no perder lo escrito. Sin
+   * recordarlo, corregir la contraseña y volver a pulsar «Conectar» guardaba un
+   * segundo perfil idéntico y dejaba el primero en la lista con el error.
+   */
+  private readonly persistedId = signal<string | null>(null);
+
+  /**
+   * Adónde se va a conectar, en una línea junto al botón.
+   *
+   * Motor, servidor y base quedan repartidos por el formulario y parte de él se
+   * pliega; aquí se leen juntos justo antes de decidir.
+   */
+  protected readonly destination = computed(() => {
+    const t = (key: string, params?: Record<string, string>) => this._i18n.t(key, params);
+    const database = this.database().trim();
+
+    if (this.esArchivo()) {
+      return t('connection.summary.destination', {
+        target: database || t('connection.summary.noFile'),
+      });
+    }
+
+    const port = this.port();
+    let server = this.host().trim() + (port ? `:${port}` : '');
+    if (this.usaSqli() && this.informixServer().trim()) {
+      server = `${server} (${this.informixServer().trim()})`;
+    }
+    let target = `${server} · ${database || t('connection.summary.firstDatabase')}`;
+    if (this.sshEnabled() && this.sshHost().trim()) {
+      target = t('connection.summary.viaSsh', { target, ssh: this.sshHost().trim() });
+    }
+    return t('connection.summary.destination', { target });
+  });
+
+  /**
+   * Qué quedará guardado al pulsar el botón principal.
+   *
+   * La casilla de guardar, la de la contraseña y el almacén del sistema deciden
+   * juntos; leerlo en una frase evita descubrir al reabrir Druse que la
+   * contraseña no se guardó o que el perfil no existe.
+   */
+  protected readonly savePlan = computed<string | null>(() => {
+    if (this.connectingSaved()) return null;
+    const t = (key: string, params?: Record<string, string>) => this._i18n.t(key, params);
+    const name = this.name().trim() || this.namePlaceholder();
+
+    if (this.editing()) return t('connection.summary.update', { name });
+    if (!this.save()) return t('connection.summary.notSaved');
+    if (!this.pideIdentidad() || this.usesWindowsAuth()) {
+      return t('connection.summary.saved', { name });
+    }
+    const store = this.secretStore();
+    if (this.storePassword() && store?.available) {
+      return t('connection.summary.savedWithPassword', { name, store: store.description });
+    }
+    return t('connection.summary.savedWithoutPassword', { name });
+  });
+
+  /**
+   * Qué pasó con lo escrito tras un fallo.
+   *
+   * Probar no guarda nada; conectar ya guardó el perfil. Quien reintenta tiene
+   * que saber cuál de los dos casos es para no temer haber perdido el trabajo ni
+   * creer que no quedó nada guardado.
+   */
+  protected readonly retryHint = signal<string | null>(null);
+
   constructor() {
     // El perfil llega como entrada y no por parámetro, así que se vuelca en las
     // señales en cuanto se conoce. Solo la primera vez: después manda lo que el
@@ -482,6 +552,7 @@ export class ConnectionDialog {
     this.engine.set(option.id);
     this.port.set(option.defaultPort);
     this.feedback.set(null);
+    this.retryHint.set(null);
 
     // Cambiar a un motor que no admite la identidad del sistema debe devolver el
     // formulario a usuario y contraseña; si no, quedaría elegido un método que
@@ -492,6 +563,13 @@ export class ConnectionDialog {
   }
 
   /** El motor admite elegir cómo se identifica el usuario. */
+  /** Tras un fallo sin perfil guardado: el de un intento anterior, si lo hubo. */
+  private notSavedYet(): string {
+    return this._i18n.t(
+      this.persistedId() ? 'connection.retry.saved' : 'connection.retry.notSaved',
+    );
+  }
+
   protected supportsWindowsAuth(): boolean {
     return this.capabilities().supportsIntegratedSecurity;
   }
@@ -503,11 +581,13 @@ export class ConnectionDialog {
   protected selectAuthentication(mode: AuthenticationMode): void {
     this.authentication.set(mode);
     this.feedback.set(null);
+    this.retryHint.set(null);
   }
 
   protected selectSslMode(mode: SslMode): void {
     this.sslMode.set(mode);
     this.feedback.set(null);
+    this.retryHint.set(null);
   }
 
   /** Lo que hace el modo elegido, para enseñarlo debajo de los botones. */
@@ -518,6 +598,7 @@ export class ConnectionDialog {
   protected selectSshAuthentication(mode: SshAuthenticationMode): void {
     this.sshAuthentication.set(mode);
     this.feedback.set(null);
+    this.retryHint.set(null);
   }
 
   protected usesSshKey(): boolean {
@@ -610,11 +691,13 @@ export class ConnectionDialog {
 
     this.testing.set(true);
     this.feedback.set(null);
+    this.retryHint.set(null);
 
     try {
       const result = await this._store.testConnection(form);
       this.feedbackKind.set(result.ok ? 'success' : 'error');
       this.feedback.set(result.message);
+      this.retryHint.set(result.ok ? null : this.notSavedYet());
     } finally {
       this.testing.set(false);
     }
@@ -636,6 +719,7 @@ export class ConnectionDialog {
 
     this.testingTunnel.set(true);
     this.feedback.set(null);
+    this.retryHint.set(null);
 
     try {
       const result = await this._store.testTunnel(form);
@@ -655,6 +739,7 @@ export class ConnectionDialog {
 
     this.connecting.set(true);
     this.feedback.set(null);
+    this.retryHint.set(null);
 
     try {
       if (this.purpose() === 'report') {
@@ -662,6 +747,7 @@ export class ConnectionDialog {
         if (!probe.ok) {
           this.feedbackKind.set('error');
           this.feedback.set(probe.message);
+          this.retryHint.set(this._i18n.t('connection.retry.notSaved'));
           return;
         }
         const profile = await this._store.registerConnection(form);
@@ -674,9 +760,10 @@ export class ConnectionDialog {
         this.closed.emit();
         return;
       }
-      const connected = this.activateSession()
-        ? await this._store.connect(form)
-        : await this._store.connect(form, false);
+      const remember = (id: string) => {
+        if (!this.editing()) this.persistedId.set(id);
+      };
+      const connected = await this._store.connect(form, this.activateSession(), remember);
 
       if (connected) {
         this.connected.emit();
@@ -684,6 +771,9 @@ export class ConnectionDialog {
       } else {
         this.feedbackKind.set('error');
         this.feedback.set(this._store.notice() ?? this._i18n.t('connection.connectFailed'));
+        this.retryHint.set(
+          this.persistedId() ? this._i18n.t('connection.retry.saved') : this.notSavedYet(),
+        );
       }
     } finally {
       this.connecting.set(false);
@@ -700,6 +790,7 @@ export class ConnectionDialog {
 
     this.saving.set(true);
     this.feedback.set(null);
+    this.retryHint.set(null);
 
     try {
       if (await this._store.saveConnection(form)) {
@@ -767,6 +858,7 @@ export class ConnectionDialog {
     if (chosen) {
       this.database.set(chosen);
       this.feedback.set(null);
+      this.retryHint.set(null);
       this.validationVisible.set(false);
     }
   }
@@ -793,6 +885,7 @@ export class ConnectionDialog {
     this.database.set(chosen);
     this.creando.set(true);
     this.feedback.set(null);
+    this.retryHint.set(null);
 
     try {
       const error = await this._store.createDatabase(this.toForm());
@@ -961,7 +1054,7 @@ export class ConnectionDialog {
     const windows = this.usesWindowsAuth();
 
     return {
-      id: this.connection()?.id,
+      id: this.connection()?.id ?? this.persistedId() ?? undefined,
       name: this.name(),
       engine: this.engine(),
       host: this.host(),
