@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { DesktopHost } from '../../../core/application-gateway/desktop-host';
 import { WorkspaceStore } from '../../../core/workspace/workspace-store';
 import {
   DatabaseEngine,
@@ -877,6 +878,64 @@ describe('ConnectionDialog', () => {
     expect(store.connect.mock.calls[1][0]).toEqual(
       expect.objectContaining({ id: 'perfil-guardado', name: 'Ventas' }),
     );
+  });
+
+  it('marca y enfoca el dato que el motor rechazó, y lo desmarca al corregirlo', async () => {
+    button('MySQL').click();
+    fixture.detectChanges();
+    store.testConnection.mockResolvedValueOnce({
+      ok: false,
+      message: 'Access denied for user',
+      code: '1045',
+    });
+    setInput(0, 'Ventas');
+    setInput(4, 'analista');
+
+    button('Probar conexión').click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    await Promise.resolve();
+
+    const password = fixture.nativeElement.querySelector('[data-field="password"]');
+    expect(password.classList).toContain('is-invalid');
+    expect(fixture.nativeElement.textContent).toContain(
+      'El servidor rechazó la contraseña de este usuario.',
+    );
+    expect(document.activeElement).toBe(password);
+
+    password.value = 'otra';
+    password.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(password.classList).not.toContain('is-invalid');
+  });
+
+  it('sin un código conocido no señala ningún campo', async () => {
+    store.testConnection.mockResolvedValueOnce({ ok: false, message: 'Algo raro', code: '99999' });
+    setInput(0, 'Ventas');
+    setInput(4, 'analista');
+
+    button('Probar conexión').click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelectorAll('.is-invalid')).toHaveLength(0);
+  });
+
+  it('en SQLite pide primero el archivo y propone el nombre a partir de él', async () => {
+    const desktop = TestBed.inject(DesktopHost);
+    vi.spyOn(desktop, 'chooseDatabaseFile').mockResolvedValue('C:\\datos\\tienda.sqlite');
+    button('SQLite').click();
+    fixture.detectChanges();
+
+    const first = fixture.nativeElement.querySelector('.field__input');
+    expect(first.getAttribute('data-field')).toBe('database');
+
+    // Lo mismo que pulsar «Examinar…», que solo aparece dentro del escritorio.
+    await fixture.componentInstance['elegirArchivo']();
+    expect(fixture.componentInstance['database']()).toBe('C:\\datos\\tienda.sqlite');
+    expect(fixture.componentInstance['name']()).toBe('tienda');
   });
 
   it('una prueba fallida avisa de que aún no se ha guardado nada', async () => {

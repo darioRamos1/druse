@@ -107,6 +107,8 @@ interface ExportTarget {
 export interface ProbeResult {
   readonly ok: boolean;
   readonly message: string;
+  /** El código del motor cuando rechazó la conexión, para señalar el dato culpable. */
+  readonly code?: string;
 }
 
 /**
@@ -2094,6 +2096,7 @@ export class WorkspaceStore {
         : {
             ok: false,
             message: this.serverText(result.error, result.errorMessage, 'workspace.testFailed'),
+            code: result.errorCode,
           };
     } catch (error) {
       return { ok: false, message: describeError(error, this._i18n) };
