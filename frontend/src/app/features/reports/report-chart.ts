@@ -176,13 +176,67 @@ export function isNumericColumn(column: ReportColumn): boolean {
   return NUMERIC.has(column.clrType);
 }
 
-/** Lo razonable para empezar: la primera columna que no es número y la primera que sí. */
+const DATES = new Set(['DateOnly', 'DateTime', 'DateTimeOffset']);
+
+export function isDateColumn(column: ReportColumn): boolean {
+  return DATES.has(column.clrType);
+}
+
+/**
+ * Lo que se quiere contar, para quien no sabe aún qué gráfico le hace falta.
+ *
+ * Cada propósito lleva a un tipo de visualización; la tabla queda fuera porque
+ * no resume nada y se elige directamente entre los tipos.
+ */
+export type ReportGoal = 'compare' | 'trend' | 'figure';
+
+export const REPORT_GOALS: readonly {
+  readonly goal: ReportGoal;
+  readonly visual: ReportVisualKind;
+}[] = [
+  { goal: 'compare', visual: 'Bar' },
+  { goal: 'trend', visual: 'Line' },
+  { goal: 'figure', visual: 'Indicator' },
+];
+
+export function goalOf(visual: ReportVisualKind): ReportGoal | null {
+  return REPORT_GOALS.find((entry) => entry.visual === visual)?.goal ?? null;
+}
+
+/**
+ * Las columnas que encajan como categoría en cada visualización, y el resto.
+ *
+ * Una línea cuenta una evolución, así que van primero las fechas; unas barras
+ * comparan grupos, así que van primero los textos. Los números quedan al final
+ * en los dos casos: agrupar por un importe rara vez es lo que se busca, pero
+ * no se prohíbe.
+ */
+export function categoryGroups(
+  visual: ReportVisualKind,
+  columns: readonly ReportColumn[],
+): { readonly suggested: readonly ReportColumn[]; readonly others: readonly ReportColumn[] } {
+  const fits =
+    visual === 'Line'
+      ? isDateColumn
+      : (column: ReportColumn) => !isNumericColumn(column) && !isDateColumn(column);
+  const suggested = columns.filter(fits);
+
+  return { suggested, others: columns.filter((column) => !fits(column)) };
+}
+
+/**
+ * Lo razonable para empezar: la primera columna que no es número y la primera
+ * que sí. En una línea, la primera fecha, si la hay.
+ */
 export function defaultSettings(
   visual: ReportVisualKind,
   columns: readonly ReportColumn[],
 ): ReportSettings {
   const numbers = columns.filter(isNumericColumn);
-  const category = columns.find((column) => !isNumericColumn(column))?.name ?? null;
+  const category =
+    (visual === 'Line' ? columns.find(isDateColumn)?.name : undefined) ??
+    columns.find((column) => !isNumericColumn(column))?.name ??
+    null;
 
   return {
     category: visual === 'Bar' || visual === 'Line' ? category : null,

@@ -171,7 +171,7 @@
           <div class="canvas__title">
             <h3>{{ current.name }}</h3>
             @if (reportDirty()) {
-              <span class="canvas__dirty">{{ 'reports.unsaved' | t }}</span>
+              <span class="canvas__dirty">{{ 'reports.report.unsaved' | t }}</span>
             }
           </div>
           <div class="canvas__actions">
@@ -247,15 +247,24 @@
   <aside class="inspector" [attr.aria-label]="'reports.inspector.label' | t">
     <header class="inspector__head">
       <h3>{{ 'reports.ui.reportSettings' | t }}</h3>
-      <button
-        type="button"
-        class="button button--primary"
-        (click)="saveReport()"
-        [disabled]="!reportDirty() || !current.name.trim() || savingReport()"
-      >
-        <app-icon name="save" [size]="13" />
-        {{ 'reports.report.save' | t }}
-      </button>
+      <div class="inspector__head-actions">
+        <!-- En estrecho el inspector tapa el resultado: así se vuelve a él sin
+             perder lo elegido, que sigue en el borrador. -->
+        <button type="button" class="button inspector__back" (click)="closeInspector.emit()">
+          <app-icon name="chart" [size]="13" />
+          {{ 'reports.inspector.showResult' | t }}
+        </button>
+        <button
+          type="button"
+          class="button button--primary"
+          (click)="saveReport()"
+          [disabled]="!reportDirty() || !current.name.trim() || savingReport()"
+        >
+          <app-icon name="save" [size]="13" />
+          {{ 'reports.report.save' | t }}
+        </button>
+      </div>
+      <p class="inspector__scope">{{ 'reports.report.saveScope' | t }}</p>
     </header>
     <label class="field">
       <span class="field__label">{{ 'reports.report.name' | t }}</span>
@@ -266,6 +275,24 @@
         (input)="rename($any($event.target).value)"
       />
     </label>
+
+    <div class="field">
+      <span class="field__label" id="reports-goal">{{ 'reports.goal.label' | t }}</span>
+      <div class="goals" role="radiogroup" aria-labelledby="reports-goal">
+        @for (entry of goals; track entry.goal) {
+          <button
+            type="button"
+            role="radio"
+            [attr.aria-checked]="goal() === entry.goal"
+            (click)="chooseGoal(entry.goal)"
+          >
+            <!-- i18n-keys: reports.goal.* -->
+            <strong>{{ 'reports.goal.' + entry.goal | t }}</strong>
+            <span>{{ 'reports.goal.' + entry.goal + 'Example' | t }}</span>
+          </button>
+        }
+      </div>
+    </div>
 
     <div class="field">
       <span class="field__label" id="reports-visual">{{ 'reports.report.visual' | t }}</span>
@@ -339,13 +366,36 @@
       @if (current.visual !== 'Indicator') {
         <label class="field" data-field="category" [class.is-drop]="carried()?.moved">
           <span class="field__label">{{ 'reports.report.category' | t }}</span>
+          <!-- Primero las que encajan con la visualización; el resto sigue a mano. -->
           <select (change)="patch({ category: $any($event.target).value })">
-            @for (column of columns(); track column.name) {
-              <option [value]="column.name" [selected]="column.name === current.settings.category">
-                {{ columnLabel()(column.name) }}
-              </option>
+            @if (categoryOptions().suggested.length > 0) {
+              <optgroup [label]="'reports.report.suggested' | t">
+                @for (column of categoryOptions().suggested; track column.name) {
+                  <option
+                    [value]="column.name"
+                    [selected]="column.name === current.settings.category"
+                  >
+                    {{ columnLabel()(column.name) }}
+                  </option>
+                }
+              </optgroup>
+            }
+            @if (categoryOptions().others.length > 0) {
+              <optgroup [label]="'reports.report.otherColumns' | t">
+                @for (column of categoryOptions().others; track column.name) {
+                  <option
+                    [value]="column.name"
+                    [selected]="column.name === current.settings.category"
+                  >
+                    {{ columnLabel()(column.name) }}
+                  </option>
+                }
+              </optgroup>
             }
           </select>
+          @if (current.visual === 'Line' && categoryOptions().suggested.length === 0) {
+            <span class="field__hint">{{ 'reports.report.noDates' | t }}</span>
+          }
         </label>
       }
 

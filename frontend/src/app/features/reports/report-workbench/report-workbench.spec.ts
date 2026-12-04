@@ -444,6 +444,68 @@ describe('ReportWorkbench', () => {
     expect(botón('Guardar reporte').disabled).toBe(true);
   });
 
+  it('empieza por lo que se quiere ver y dice qué guarda cada botón', async () => {
+    await crear();
+    botón('Nuevo reporte').click();
+    fixture.detectChanges();
+
+    const propósitos = [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+        '.goals button',
+      ),
+    ];
+
+    expect(propósitos.map((button) => button.querySelector('strong')?.textContent?.trim())).toEqual(
+      ['Comparar categorías', 'Ver la evolución', 'Mostrar una cifra'],
+    );
+    expect(propósitos[0].getAttribute('aria-checked')).toBe('true');
+    expect(el('.inspector__scope').textContent).toContain(
+      'Las fuentes del conjunto se guardan aparte',
+    );
+
+    propósitos[2].click();
+    fixture.detectChanges();
+
+    expect(el('.choices [aria-checked="true"]').textContent).toContain('Indicador');
+    expect(propósitos[2].getAttribute('aria-checked')).toBe('true');
+    expect(el('.inspector').textContent).toContain('Meta');
+
+    let cerrado = false;
+    fixture.componentInstance.closeInspector.subscribe(() => (cerrado = true));
+    botón('Ver resultado').click();
+
+    expect(cerrado).toBe(true);
+  });
+
+  it('para ver la evolución sugiere las fechas como categoría', async () => {
+    guardado = {
+      ...enero,
+      columns: [
+        ...enero.columns,
+        { name: 'izquierda.mes', dataType: 'date', clrType: 'DateOnly', ordinal: 3 },
+      ],
+      rows: enero.rows.map((row) => [...row, '2026-01-01']),
+    };
+    await crear();
+    botón('Nuevo reporte').click();
+    fixture.detectChanges();
+
+    [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+        '.goals button',
+      ),
+    ][1].click();
+    fixture.detectChanges();
+
+    const categoría = el<HTMLSelectElement>('[data-field="category"] select');
+    const grupos = [...categoría.querySelectorAll('optgroup')];
+
+    expect(categoría.value).toBe('izquierda.mes');
+    expect(grupos[0].label).toBe('Encajan con esta visualización');
+    expect(grupos[0].textContent).toContain('Ventas.mes');
+    expect(grupos[1].textContent).toContain('Ventas.municipio');
+  });
+
   it('conserva un borrador al cancelar el cambio de reporte', async () => {
     await crear();
     botón('Nuevo reporte').click();

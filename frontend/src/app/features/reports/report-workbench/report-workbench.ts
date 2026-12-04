@@ -52,7 +52,12 @@ import {
   ReportSettings,
   buildIndicator,
   buildSeries,
+  categoryGroups,
   defaultSettings,
+  goalOf,
+  isDateColumn,
+  REPORT_GOALS,
+  ReportGoal,
   isNumericColumn,
   parseSettings,
   repeatedInUse,
@@ -104,8 +109,11 @@ export class ReportWorkbench {
   readonly inspectorOpen = input(true);
   readonly columnLabel = input<(name: string) => string>((name) => name);
   readonly configure = output<void>();
+  /** Pide cerrar el inspector para ver el resultado; en estrecho lo tapa. */
+  readonly closeInspector = output<void>();
 
   protected readonly visuals = VISUALS;
+  protected readonly goals = REPORT_GOALS;
   protected readonly aggregates = AGGREGATES;
   protected readonly palette = PALETTE;
   protected readonly maxCategoryColors = MAX_CATEGORY_COLORS;
@@ -180,6 +188,16 @@ export class ReportWorkbench {
 
   protected readonly columns = computed(() => this.snapshot()?.columns ?? []);
   protected readonly numericColumns = computed(() => this.columns().filter(isNumericColumn));
+  /** Lo que cuenta el reporte que se edita; nulo en una tabla. */
+  protected readonly goal = computed(() => {
+    const draft = this.draft();
+
+    return draft ? goalOf(draft.visual) : null;
+  });
+  /** Las columnas que encajan como categoría en la visualización elegida. */
+  protected readonly categoryOptions = computed(() =>
+    categoryGroups(this.draft()?.visual ?? 'Bar', this.columns()),
+  );
 
   protected readonly saved = computed(
     () => this.reports().find((report) => report.id === this.draft()?.id) ?? null,
@@ -638,6 +656,32 @@ export class ReportWorkbench {
         },
       };
     });
+  }
+
+  /**
+   * Empieza por lo que se quiere contar: elige la visualización y, para ver una
+   * evolución, lleva la categoría a una fecha si la que había no lo es.
+   */
+  protected chooseGoal(goal: ReportGoal): void {
+    const visual = this.goals.find((entry) => entry.goal === goal)?.visual;
+
+    if (!visual) {
+      return;
+    }
+
+    this.chooseVisual(visual);
+
+    if (goal !== 'trend') {
+      return;
+    }
+
+    const columns = this.columns();
+    const current = columns.find((column) => column.name === this.draft()?.settings.category);
+    const date = columns.find(isDateColumn);
+
+    if (date && (!current || !isDateColumn(current))) {
+      this.patch({ category: date.name });
+    }
   }
 
   // --- Arrastrar columnas a los campos ---------------------------------------

@@ -18,6 +18,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    version: '1.31.9',
+    date: '2026-12-03',
+    items: ['whatsNew.v1_31_9.reportGoals', 'whatsNew.v1_31_9.reportSaving'],
+  },
+  {
     version: '1.31.8',
     date: '2026-12-03',
     items: ['whatsNew.v1_31_8.unmatchedRows'],
