@@ -2,7 +2,7 @@
   <span class="head__title">{{ 'ai.title' | t }}</span>
 
   @if (turns().length > 0) {
-    <button type="button" class="head__action" (click)="clear()" [title]="'ai.restart' | t">
+    <button type="button" class="head__action" (click)="clear()" [title]="'ai.restart' | t" [attr.aria-label]="'ai.restart' | t">
       <app-icon name="plus" [size]="12" />
     </button>
   }

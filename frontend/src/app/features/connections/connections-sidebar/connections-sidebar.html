@@ -5,6 +5,7 @@
       type="button"
       class="mini-button mini-button--accent"
       [title]="'sidebar.add' | t"
+      [attr.aria-label]="'sidebar.add' | t"
       (click)="addConnection.emit()"
     >
       <app-icon name="plus" [size]="13" />

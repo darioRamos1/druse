@@ -49,7 +49,7 @@ button {
 textarea:focus-visible,
 button:focus-visible,
 summary:focus-visible {
-  outline: 2px solid var(--dr-accent);
+  outline: 2px solid var(--dr-focus-ring);
   outline-offset: 2px;
 }
 

@@ -176,6 +176,7 @@
                       class="profiles__delete"
                       (click)="deleteProfile(profile)"
                       [title]="'backup.deleteProfile' | t: { name: profile.name }"
+                      [attr.aria-label]="'backup.deleteProfile' | t: { name: profile.name }"
                     >
                       <app-icon name="trash" />
                     </button>

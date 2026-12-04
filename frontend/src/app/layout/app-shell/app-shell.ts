@@ -20,6 +20,7 @@ import { RunningJobsService } from '../../core/jobs/running-jobs.service';
 import { shortcutFor } from '../../core/shortcuts/shortcuts';
 import { SnippetStore } from '../../core/snippets/snippet.store';
 import { SplashScreen } from '../../core/startup/splash-screen';
+import { rememberFocus } from '../../shared/a11y/remember-focus';
 import { ThemeName, ThemeService } from '../../core/theme/theme.service';
 import { UpdateService } from '../../core/update/update.service';
 import {
@@ -346,10 +347,23 @@ export class AppShell {
     }
   }
 
+  /** Quién tenía el foco cuando se abrió el asistente, para devolvérselo al cerrar. */
+  private _assistantFocus: { restore(): void } | null = null;
+
   protected closeAssistant(): void {
     this.aiOpen.set(false);
     this.aiTableRequest.set(null);
-    this.host.nativeElement.querySelector<HTMLButtonElement>('app-top-bar .assistant')?.focus();
+
+    // Al cerrar, el foco vuelve a quien abrió el asistente; si ya no existe
+    // (una opción de menú que desapareció), al botón de la barra superior.
+    const volver =
+      this._assistantFocus ??
+      rememberFocus(() =>
+        this.host.nativeElement.querySelector<HTMLButtonElement>('app-top-bar .assistant'),
+      );
+
+    this._assistantFocus = null;
+    volver.restore();
   }
 
   protected async addTableToChat(node: ExplorerNode): Promise<void> {
@@ -1402,6 +1416,21 @@ export class AppShell {
         this.executionError.set(null);
         untracked(() => this.revealPanel('editor'));
       }
+    });
+
+    // Se apunta el foco al abrir el asistente, antes de que él mismo lo tome:
+    // se abre desde varios sitios (barra, menú de tabla, error) y todos deben
+    // poder volver a donde estaban al cerrarlo.
+    let asistenteAbierto = false;
+    effect(() => {
+      const abierto = this.aiOpen();
+
+      if (abierto && !asistenteAbierto) {
+        this._assistantFocus = rememberFocus(() =>
+          this.host.nativeElement.querySelector<HTMLButtonElement>('app-top-bar .assistant'),
+        );
+      }
+      asistenteAbierto = abierto;
     });
 
     // Solo al iniciar una ejecución: se puede ampliar el editor de nuevo mientras espera.

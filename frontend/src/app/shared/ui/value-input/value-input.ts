@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 
 import { InputKind } from '../../models/workspace';
+import { TranslatePipe } from '../../../core/i18n/translate.pipe';
 import { Icon } from '../icon/icon';
 
 /** Qué control del navegador corresponde a cada tipo. */
@@ -28,7 +29,7 @@ const NATIVE_TYPE: Readonly<Partial<Record<InputKind, string>>> = {
 @Component({
   selector: 'app-value-input',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Icon],
+  imports: [Icon, TranslatePipe],
   templateUrl: './value-input.html',
   styleUrl: './value-input.scss',
 })

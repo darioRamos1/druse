@@ -385,7 +385,7 @@
     }
 
     &:focus-visible {
-      outline: 2px solid var(--dr-accent-line-strong);
+      outline: 2px solid var(--dr-focus-ring);
     }
   }
 }
@@ -403,7 +403,7 @@
   }
 
   summary:focus-visible {
-    outline: 2px solid var(--dr-accent-line-strong);
+    outline: 2px solid var(--dr-focus-ring);
   }
 
   app-icon {

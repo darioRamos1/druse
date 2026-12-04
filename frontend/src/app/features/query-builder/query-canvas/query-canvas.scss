@@ -92,7 +92,7 @@ input[type='search'] {
 
   &:hover,
   &:focus-visible {
-    outline: 2px solid var(--dr-accent);
+    outline: 2px solid var(--dr-focus-ring);
     outline-offset: 2px;
   }
 
@@ -414,6 +414,11 @@ input[type='search'] {
       background: var(--dr-accent-tint);
       color: var(--dr-text);
       outline: none;
+    }
+
+    // El hover y el foco compartían fondo: el teclado necesita su propio anillo.
+    &:focus-visible {
+      box-shadow: inset 0 0 0 1px var(--dr-focus-ring);
     }
   }
 

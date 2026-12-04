@@ -287,7 +287,7 @@ export function timeZoneChoices(current: string | null): readonly string[] {
       }
 
       &:has(input:focus-visible) {
-        outline: 2px solid var(--dr-accent-line-strong);
+        outline: 2px solid var(--dr-focus-ring);
         outline-offset: 1px;
       }
     }

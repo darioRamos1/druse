@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { ApplicationGateway } from '../../../core/application-gateway/application-gateway';
 import { FileSaveService } from '../../../core/files/file-save.service';
-import { DEFAULT_APPEARANCE } from '../../../core/theme/appearance';
+import { DEFAULT_APPEARANCE, DEFAULT_GRID } from '../../../core/theme/appearance';
 import { ThemeService } from '../../../core/theme/theme.service';
 import { UpdateService } from '../../../core/update/update.service';
 import { SettingsDialog } from './settings-dialog';
@@ -192,5 +192,117 @@ describe('SettingsDialog', () => {
     expect(panel.textContent).toContain('Aviso provisional');
     expect(changed).not.toHaveBeenCalled();
     expect(save).not.toHaveBeenCalled();
+  });
+
+  describe('búsqueda de ajustes', () => {
+    function campo(): HTMLInputElement {
+      return element.querySelector<HTMLInputElement>('input[type="search"]')!;
+    }
+
+    function buscar(texto: string): void {
+      campo().value = texto;
+      campo().dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    }
+
+    function resultados(): HTMLButtonElement[] {
+      return Array.from(element.querySelectorAll<HTMLButtonElement>('.search-result'));
+    }
+
+    it('«letra de resultados» da primero el tamaño de letra de los resultados', () => {
+      buscar('letra de resultados');
+
+      expect(resultados()[0].textContent).toContain('Letra de los resultados');
+      expect(resultados()[0].textContent).toContain('Resultados');
+      expect(element.querySelector('.panels')?.hasAttribute('hidden')).toBe(true);
+    });
+
+    it('elegirlo abre Resultados y deja el foco dentro de ese bloque', async () => {
+      buscar('letra de resultados');
+      resultados()[0].click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(tab('Resultados').getAttribute('aria-selected')).toBe('true');
+      expect(element.querySelector('.search-results')).toBeNull();
+      const bloque = element.querySelector('#settings-item-grid-font-size')!;
+      expect(bloque.contains(document.activeElement)).toBe(true);
+      expect(bloque.classList.contains('is-found')).toBe(true);
+    });
+
+    it('mientras se busca ninguna pestaña figura como seleccionada, y vuelve al vaciar', () => {
+      tab('Editor').click();
+      fixture.detectChanges();
+      buscar('letra');
+
+      const tabs = Array.from(element.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+      expect(tabs.every((item) => item.getAttribute('aria-selected') === 'false')).toBe(true);
+      expect(tabs.some((item) => item.classList.contains('is-active'))).toBe(false);
+      expect(tab('Editor').tabIndex).toBe(0);
+
+      buscar('');
+      expect(tab('Editor').getAttribute('aria-selected')).toBe('true');
+      expect(tab('Editor').classList.contains('is-active')).toBe(true);
+    });
+
+    it('sin coincidencias lo dice', () => {
+      buscar('zzzz');
+
+      expect(resultados()).toHaveLength(0);
+      expect(element.querySelector('.search-results')?.textContent).toContain(
+        'Ningún ajuste coincide',
+      );
+    });
+
+    it('ignora las tildes', () => {
+      buscar('diagnostico');
+
+      expect(resultados()[0].textContent).toContain('Guardar diagnóstico');
+    });
+
+    it('Escape con texto vacía el campo y no cierra el diálogo', () => {
+      const cerrado = vi.fn();
+      fixture.componentInstance.closed.subscribe(cerrado);
+      buscar('letra');
+
+      campo().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      fixture.detectChanges();
+
+      expect(campo().value).toBe('');
+      expect(element.querySelector('.search-results')).toBeNull();
+      expect(cerrado).not.toHaveBeenCalled();
+
+      // Ya vacío, Escape vuelve a cerrar, como en cualquier ventana modal.
+      campo().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      expect(cerrado).toHaveBeenCalledOnce();
+    });
+
+    it('Flecha abajo va al primer resultado y Enter elige el primero', () => {
+      buscar('letra de resultados');
+      campo().dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+      expect(document.activeElement).toBe(resultados()[0]);
+
+      campo().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      fixture.detectChanges();
+      expect(tab('Resultados').getAttribute('aria-selected')).toBe('true');
+    });
+  });
+
+  it('«Restablecer tamaño» devuelve la letra de los resultados a 12 y se deshabilita', () => {
+    appearance.update((value) => ({ ...value, grid: { ...value.grid, fontSize: 16 } }));
+    tab('Resultados').click();
+    fixture.detectChanges();
+    const boton = Array.from(
+      element.querySelectorAll<HTMLButtonElement>('#settings-item-grid-font-size .link'),
+    ).find((item) => item.textContent?.trim() === 'Restablecer tamaño')!;
+
+    expect(boton.disabled).toBe(false);
+    boton.click();
+    fixture.detectChanges();
+
+    expect(appearance().grid.fontSize).toBe(DEFAULT_GRID.fontSize);
+    expect(DEFAULT_GRID.fontSize).toBe(12);
+    expect(boton.disabled).toBe(true);
   });
 });

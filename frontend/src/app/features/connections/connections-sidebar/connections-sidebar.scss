@@ -77,8 +77,10 @@
   color: var(--dr-text-faintest);
   cursor: text;
 
+  // El campo interno no dibuja contorno: el anillo lo lleva el contenedor.
   &:focus-within {
-    border-color: var(--dr-accent);
+    border-color: var(--dr-focus-ring);
+    box-shadow: inset 0 0 0 1px var(--dr-focus-ring);
   }
 
   &__input {
@@ -165,7 +167,7 @@
   cursor: pointer;
 
   &:focus-visible {
-    outline: 2px solid var(--dr-accent);
+    outline: 2px solid var(--dr-focus-ring);
     outline-offset: -2px;
   }
 
@@ -303,7 +305,7 @@
     cursor: pointer;
 
     &:focus-visible {
-      outline: 2px solid var(--dr-accent);
+      outline: 2px solid var(--dr-focus-ring);
       outline-offset: -2px;
     }
 
@@ -365,7 +367,7 @@
 
     &:hover,
     &:focus-visible {
-      outline: 2px solid var(--dr-accent);
+      outline: 2px solid var(--dr-focus-ring);
       outline-offset: -2px;
       background: var(--dr-surface-active);
       color: var(--dr-text);

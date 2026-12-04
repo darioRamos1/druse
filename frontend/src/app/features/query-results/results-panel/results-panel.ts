@@ -247,13 +247,15 @@ export class ResultsPanel {
 
   /** «Filas visibles»: lo que pasa los filtros, al portapapeles y sin volver a la base. */
   protected copyVisible(): void {
-    this.exportOpen.set(false);
+    // El elemento pulsado desaparece con el menú: el foco vuelve al botón.
+    this.closeMenus(true);
     void this.grid()?.copyVisible();
   }
 
   /** «Selección», desde el menú de exportar: el mismo formato que «Copiar como → Para Excel». */
   protected copySelection(): void {
-    this.exportOpen.set(false);
+    // El elemento pulsado desaparece con el menú: el foco vuelve al botón.
+    this.closeMenus(true);
     void this.grid()?.copyAs('excel');
   }
 
