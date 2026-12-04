@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { test } = require('node:test');
-const { EDITIONS, parseVersion, compareVersions, selectRelease, renderDownloads, renderGuide, generatePages, escapeHtml } = require('../scripts/generar-descargas-web.cjs');
+const { EDITIONS, parseVersion, compareVersions, selectRelease, renderDownloads, renderGuide, renderEngineTable, renderPublishedVersion, ENGINES, generatePages, escapeHtml } = require('../scripts/generar-descargas-web.cjs');
 
 function release(version = '1.11.0', legacy = false) {
   const tag = `v${version}`;
@@ -80,9 +80,11 @@ test('un fallo de catálogo o plantilla deja ambas páginas intactas; la generac
   fs.mkdirSync(folder);
   const index = path.join(folder, 'index.html');
   const guide = path.join(folder, 'primeros-pasos.html');
+  const bi = path.join(folder, 'reportes-bi.html');
   const initial = '<main><!-- descargas:inicio -->anterior<!-- descargas:fin --></main>';
   fs.writeFileSync(index, initial);
   fs.writeFileSync(guide, 'plantilla incompleta');
+  fs.writeFileSync(bi, '<strong><!-- version-publicada:inicio -->neutro<!-- version-publicada:fin --></strong>');
   try {
     assert.throws(() => generatePages([], root), /No hay una publicación completa/);
     assert.equal(fs.readFileSync(index, 'utf8'), initial);
@@ -95,9 +97,36 @@ test('un fallo de catálogo o plantilla deja ambas páginas intactas; la generac
     generatePages([release()], root);
     assert.equal(fs.readFileSync(index, 'utf8'), html);
     assert.match(fs.readFileSync(guide, 'utf8'), /Get-FileHash/);
+    assert.match(fs.readFileSync(bi, 'utf8'), /Druse 1\.11\.0/);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
+});
+
+test('la guía de ediciones es una tabla accesible y no promete motores que una edición no trae', () => {
+  const html = renderEngineTable();
+  assert.match(html, /<caption>[^<]+<\/caption>/);
+  assert.equal((html.match(/<th scope="col">/g) || []).length, 4);
+  assert.equal((html.match(/<th scope="row">/g) || []).length, ENGINES.length);
+  const row = name => html.split('<tr>').find(item => item.includes(`>${name}`));
+  // Comunidad no trae Oracle ni Informix; Sin Informix trae Oracle pero no Informix.
+  assert.equal((row('Oracle').match(/engine-yes/g) || []).length, 2);
+  assert.equal((row('IBM Informix').match(/engine-yes/g) || []).length, 1);
+  assert.equal((row('SQLite').match(/engine-yes/g) || []).length, 3);
+  assert.match(html, /Si necesitas Oracle, Sin Informix\. Si necesitas Informix, Completa/);
+  assert.match(html, /MariaDB[^<]+no la hemos probado/);
+  assert.match(html, /Informix solo se comprueba en integración continua/);
+});
+
+test('tras las tarjetas hay una primera prueba con SQLite y la decisión instalador/portable es explícita', () => {
+  const html = renderDownloads(selectRelease([release()]));
+  assert.ok(html.indexOf('edition-guide') < html.indexOf('download-editions'));
+  assert.ok(html.indexOf('download-editions') < html.indexOf('first-try'));
+  assert.match(html, /href="\.\/primeros-pasos\.html">Hacer la prueba de diez minutos/);
+  assert.match(html, /SQLite viene en las tres ediciones y no necesita servidor/);
+  assert.match(html, /Instalador \(recomendado\)/);
+  assert.match(html, /Portable \(ZIP\)/);
+  assert.equal(renderPublishedVersion(selectRelease([release()])), 'Druse 1.11.0');
 });
 
 module.exports = { release };
