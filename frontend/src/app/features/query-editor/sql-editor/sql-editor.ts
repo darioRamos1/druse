@@ -603,6 +603,30 @@ export default class SqlEditor implements OnInit {
    * es tirar información, y señalar una palabra cuando solo se sabe la línea es
    * inventársela.
    */
+  /**
+   * Vuelve a llevar el cursor al sitio del fallo y deja el foco en el editor.
+   *
+   * La marca se pone al fallar, pero quien lee el error en Resultados puede
+   * haberse desplazado o cambiado de panel desde entonces; el botón «Ver en el
+   * editor» devuelve al punto exacto para corregirlo.
+   */
+  revealExecutionError(): void {
+    const context = this.executionError();
+    const editor = this._editor;
+    const model = editor?.getModel();
+
+    if (!context || !editor || !model) return;
+
+    this.showExecutionError(context.error, context.sql, context.startOffset);
+    const marker = this._monaco?.editor.getModelMarkers({ owner: 'druse-execution' })[0];
+
+    if (marker) {
+      editor.setPosition({ lineNumber: marker.startLineNumber, column: marker.startColumn });
+      editor.revealLineInCenter(marker.startLineNumber);
+    }
+    editor.focus();
+  }
+
   showExecutionError(error: QueryError, executedSql: string, startOffset = 0): void {
     const editor = this._editor;
     const monaco = this._monaco;

@@ -274,6 +274,12 @@ export class AppShell {
     };
   });
 
+  /** «Ver en el editor», desde el error de Resultados. */
+  protected revealExecutionError(): void {
+    if (this.maximizedPanel() === 'results') this.togglePanel('results');
+    this._editor()?.revealExecutionError();
+  }
+
   protected explainQueryError(executionId: string): void {
     const attachment = this.explainableError();
     if (!attachment || attachment.error.executionId !== executionId) return;

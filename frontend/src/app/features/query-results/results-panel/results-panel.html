@@ -509,6 +509,20 @@
           @if (executed.error?.code; as code) {
             <code class="empty__code">{{ code }}</code>
           }
+          <!--
+            Lo habitual se explica aquí mismo, sin asistente: una tabla que no
+            está, una columna mal escrita, una coma de más. Así se recupera
+            también con la IA apagada, y sin enviar nada fuera del equipo.
+          -->
+          @if (errorHint(); as hint) {
+            <p class="empty__hint">{{ hint | t }}</p>
+          }
+          @if (executed.error?.line || executed.error?.position) {
+            <button type="button" class="empty__action" (click)="revealError.emit()">
+              <app-icon name="format" [size]="12" />
+              {{ 'results.revealError' | t }}
+            </button>
+          }
           <button type="button" class="empty__action" (click)="copyError()">
             <app-icon name="copy" [size]="12" />
             {{ 'results.copyError' | t }}

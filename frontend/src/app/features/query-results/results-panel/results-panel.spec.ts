@@ -147,6 +147,47 @@ describe('ResultsPanel', () => {
    * y el panel se la pregunta. Estas pruebas cubren esa unión, que es lo único
    * que el panel pone de su parte.
    */
+  describe('un error', () => {
+    function fail(code: string, line?: number): void {
+      fixture.componentRef.setInput('result', {
+        executionId: 'e1',
+        state: 'failed',
+        resultSets: [],
+        messages: [],
+        durationMs: 1,
+        error: { message: 'relation "usuarioz" does not exist', code, line },
+      });
+      fixture.componentRef.setInput('engine', 'postgresql');
+      fixture.detectChanges();
+    }
+
+    it('se explica sin asistente cuando el motor lo identifica', () => {
+      fail('42P01');
+      expect(element.querySelector('.empty__hint')?.textContent).toContain(
+        'La tabla o vista no existe',
+      );
+
+      fail('XX000');
+      expect(element.querySelector('.empty__hint')).toBeNull();
+    });
+
+    it('con línea conocida ofrece volver a ella en el editor', () => {
+      const reveal = vi.fn();
+      fixture.componentInstance.revealError.subscribe(reveal);
+      const button = () =>
+        [...element.querySelectorAll<HTMLButtonElement>('.empty__action')].find((item) =>
+          item.textContent?.includes('Ver en el editor'),
+        );
+
+      fail('42P01');
+      expect(button()).toBeUndefined();
+
+      fail('42P01', 2);
+      button()!.click();
+      expect(reveal).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe('copiar la selección', () => {
     const resultSet = {
       durationMs: 4,

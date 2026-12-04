@@ -343,6 +343,15 @@
     }
   }
 
+  // El error que espera a que haya proveedor: se distingue del texto general.
+  &__pending {
+    padding: 8px 10px;
+    border: 1px solid var(--dr-accent-line);
+    border-radius: var(--dr-radius);
+    background: var(--dr-accent-tint);
+    color: var(--dr-text-secondary);
+  }
+
   &__text {
     margin: 0;
     max-width: 268px;

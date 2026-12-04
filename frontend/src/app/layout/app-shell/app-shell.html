@@ -226,6 +226,8 @@
       [canAnalyzeRows]="canAnalyzeRows() && !analyzablePlan()"
       (analyzeRows)="analyzeQueryRows($event)"
       (explainError)="explainQueryError($event)"
+      [engine]="hasConnection() ? activeEngine() : null"
+      (revealError)="revealExecutionError()"
       [running]="running()"
       [canceling]="canceling()"
       [timeoutSeconds]="timeoutSeconds()"

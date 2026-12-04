@@ -1,5 +1,21 @@
 <details open>
-  <summary>{{ 'ai.executionError.title' | t }}</summary>
+  <!--
+    El resumen dice qué saldrá del equipo sin tener que leer los dos campos; el
+    detalle sigue debajo para revisarlo y tachar lo que no deba salir.
+  -->
+  <summary>
+    {{ 'ai.executionError.title' | t }}
+    <span class="sends">{{
+      'ai.executionError.sends'
+        | t
+          : {
+              lines: sqlLines(),
+              code: attachment().error.code || 'none',
+              connection: attachment().source.connectionName,
+              database: attachment().source.database,
+            }
+    }}</span>
+  </summary>
   <p class="origin">
     {{ attachment().source.connectionName }} · {{ attachment().source.database }} ·
     {{ attachment().source.engine }}

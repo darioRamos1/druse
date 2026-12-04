@@ -131,6 +131,14 @@
         <div class="empty__mark"><app-icon name="sparkles" [size]="19" /></div>
         <div class="empty__title">{{ 'ai.chooseWho' | t }}</div>
         <p class="empty__text">{{ 'ai.chooseWhoText' | t }}</p>
+        <!--
+          Si se llegó desde «Explicar este error», el error no se pierde por no
+          tener proveedor: se queda adjunto y aparece al volver de configurarlo.
+          Mientras, la explicación sin IA sigue en Resultados.
+        -->
+        @if (errorAttachment()) {
+          <p class="empty__text empty__pending">{{ 'ai.executionError.pending' | t }}</p>
+        }
         <button type="button" class="btn btn--primary" (click)="configure.emit()">
           {{ 'ai.configureOne' | t }}
         </button>
