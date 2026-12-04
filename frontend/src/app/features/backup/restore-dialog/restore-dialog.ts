@@ -17,11 +17,14 @@ import { I18nService } from '../../../core/i18n/i18n.service';
 import { formatDate, formatNumber } from '../../../core/i18n/locale-format';
 import { TranslatePipe } from '../../../core/i18n/translate.pipe';
 import { ExplorerNode } from '../../../shared/models/workspace';
+import { fileNameOf, looksLikePath } from '../../../shared/util/file-name';
 import { FolderPicker } from '../../../shared/ui/folder-picker/folder-picker';
 import { Icon } from '../../../shared/ui/icon/icon';
 import { OperationProgress } from '../../../shared/ui/operation-progress/operation-progress';
+import { OperationSummary } from '../../../shared/ui/operation-summary/operation-summary';
 import { DialogFocus } from '../../../shared/a11y/dialog-focus';
 import { DialogBackdrop } from '../../../shared/a11y/dialog-backdrop';
+import { ActivityRequestService } from '../../../core/jobs/activity-request.service';
 
 /**
  * Aplica un respaldo sobre la base abierta.
@@ -35,10 +38,34 @@ import { DialogBackdrop } from '../../../shared/a11y/dialog-backdrop';
  * instrucción, la enseña entera, y ofrece reanudar desde ahí. Es la única forma
  * de que «se paró a mitad» sea una situación de la que se pueda salir.
  */
+/**
+ * El nombre que se propone para una base nueva a partir de la de origen.
+ *
+ * Si el origen es un archivo de SQLite, su ruta no sirve de nombre de base en
+ * otro servidor: se propone el nombre del archivo sin la extensión.
+ */
+function proposedName(source: string): string {
+  if (!looksLikePath(source)) {
+    return source;
+  }
+
+  const file = fileNameOf(source);
+
+  return file.replace(/\.(sqlite3?|db3?|s3db)$/i, '') || file;
+}
+
 @Component({
   selector: 'app-restore-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DialogBackdrop, DialogFocus, FolderPicker, Icon, OperationProgress, TranslatePipe],
+  imports: [
+    DialogBackdrop,
+    DialogFocus,
+    FolderPicker,
+    Icon,
+    OperationProgress,
+    OperationSummary,
+    TranslatePipe,
+  ],
   templateUrl: './restore-dialog.html',
   styleUrl: './restore-dialog.scss',
 })
@@ -52,6 +79,9 @@ export class RestoreDialog {
   readonly target = input.required<ExplorerNode>();
 
   readonly sessionId = input.required<string>();
+
+  /** Nombre de la conexión, para decir sin dudas en cuál se restaura. */
+  readonly connectionName = input('');
 
   readonly closed = output<void>();
 
@@ -99,6 +129,21 @@ export class RestoreDialog {
       minimumFractionDigits: 1,
       maximumFractionDigits: 1,
     });
+  }
+
+  /**
+   * La base de origen tal y como se enseña.
+   *
+   * Un respaldo de SQLite trae la ruta del archivo como «base»; en pantalla vale
+   * su nombre (la ruta entera va en el `title`, ver `sourceTitle`).
+   */
+  protected sourceLabel(database: string | null | undefined): string {
+    return database ? (looksLikePath(database) ? fileNameOf(database) : database) : '—';
+  }
+
+  /** La ruta completa cuando se acortó, para quien la quiera ver; si no, nada. */
+  protected sourceTitle(database: string | null | undefined): string | null {
+    return database && looksLikePath(database) ? database : null;
   }
 
   /** Cuándo se hizo el respaldo, en el idioma elegido. */
@@ -159,7 +204,7 @@ export class RestoreDialog {
 
       untracked(() => {
         if (source && this.newDatabase().trim().length === 0) {
-          this.newDatabase.set(source);
+          this.newDatabase.set(proposedName(source));
         }
       });
     });
@@ -223,6 +268,50 @@ export class RestoreDialog {
   });
 
   /** Lo que se manda al proceso local: la base nueva solo si se pidió una. */
+  /** El archivo y lo que trae. */
+  protected readonly recapSource = computed(() => {
+    const found = this.inspection();
+
+    return this._i18n.t('restore.recapSource', {
+      file: this.path().trim(),
+      database: this.sourceLabel(found?.manifest?.database ?? found?.sourceDatabase),
+      count: found?.tables.length ?? 0,
+    });
+  });
+
+  /** Conexión y base receptoras, la nueva marcada como tal. */
+  protected readonly recapTarget = computed(() => {
+    const database =
+      this.destination() === 'new'
+        ? this._i18n.t('restore.recapNewDatabase', { name: this.newDatabase().trim() })
+        : this.target().label;
+
+    return [this.connectionName(), database].filter((part) => !!part).join(' › ');
+  });
+
+  protected readonly recapEffect = computed(() => {
+    const found = this.inspection();
+
+    if (this.destination() === 'new') {
+      return this._i18n.t('restore.effectNew', {
+        name: this.newDatabase().trim(),
+        target: this.target().label,
+      });
+    }
+
+    const collisions = found?.collisions.length ?? 0;
+
+    if (collisions === 0) {
+      return this._i18n.t('restore.effectCreate', { count: found?.tables.length ?? 0 });
+    }
+
+    // Lo mismo que dice el aviso de las que ya existen: no se borran, se choca.
+    return this._i18n.t('restore.effectCollide', {
+      count: collisions,
+      target: this.target().label,
+    });
+  });
+
   private request(): RestoreRequest {
     return {
       sessionId: this.sessionId(),
@@ -245,6 +334,16 @@ export class RestoreDialog {
   }
 
   /** Vuelve a elegir artefacto sin cerrar el diálogo. */
+  /**
+   * Vuelve a la revisión sin soltar nada: archivo, destino y nombre siguen
+   * elegidos. Se vuelve a inspeccionar porque lo que había en el destino puede
+   * haber cambiado con el intento.
+   */
+  protected async backToReview(): Promise<void> {
+    this.store.dismiss();
+    await this.inspect();
+  }
+
   protected another(): void {
     this.store.dismiss();
     this.store.clear();
@@ -256,6 +355,14 @@ export class RestoreDialog {
    *
    * El trabajo sigue en el proceso local, igual que en el respaldo.
    */
+  private readonly _activity = inject(ActivityRequestService);
+
+  /** Cierra el asistente y abre Actividad con este trabajo marcado; no lo para. */
+  protected showInActivity(): void {
+    this._activity.open(this.store.progress()?.id ?? null);
+    this.close();
+  }
+
   protected close(): void {
     this.closed.emit();
   }

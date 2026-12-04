@@ -1090,6 +1090,40 @@ describe('QueryBuilder', () => {
     expect(builder.pathNotice()).toContain('No hay un camino');
   });
 
+  it('abierto desde el diagrama une solo las tablas pedidas y lo hace en el lienzo', async () => {
+    const columnas = store.ensureColumnsAsync;
+    store.ensureColumnsAsync = async (schema: string | null, name: string) => [
+      ...(await columnas(schema, name)),
+      ...(name === 'orders'
+        ? [{ name: 'customer_id', dataType: 'int', isNullable: false, isPrimaryKey: false }]
+        : []),
+    ];
+
+    try {
+      const fixture = TestBed.createComponent(QueryBuilder);
+      fixture.componentRef.setInput('table', table);
+      fixture.componentRef.setInput('engine', 'sqlserver');
+      fixture.componentRef.setInput('connectionId', 'connection-1');
+      fixture.componentRef.setInput('joinTables', [customer, { ...customer, name: 'fantasma' }]);
+      fixture.detectChanges();
+      for (let vuelta = 0; vuelta < 10; vuelta++) {
+        await fixture.whenStable();
+        fixture.detectChanges();
+      }
+      const builder = fixture.componentInstance as any;
+
+      expect(builder.view()).toBe('canvas');
+      // Abrir así no cambia la vista que el usuario dejó elegida.
+      expect(localStorage.getItem('druse.query-builder.view')).toBeNull();
+      expect(builder.joins()).toHaveLength(1);
+      expect(builder.joins()[0]).toMatchObject({ leftColumn: 'customer_id', rightColumn: 'id' });
+      // La que no está en la base se dice, no se calla.
+      expect(builder.pathNotice()).toContain('fantasma');
+    } finally {
+      store.ensureColumnsAsync = columnas;
+    }
+  });
+
   describe('reabrir desde el editor', () => {
     it('al insertar un SELECT manda también su formulario', async () => {
       const fixture = await create(table);
@@ -1567,6 +1601,23 @@ describe('QueryBuilder', () => {
       expect(sqlOf(fixture)).toContain('ON [t0].[id] = [t1].[id]');
     });
 
+    it('la unión que no sale de una clave declarada se dibuja punteada y se explica', async () => {
+      const fixture = await onCanvas();
+      await addCustomers(fixture);
+      for (let vuelta = 0; vuelta < 3; vuelta++) {
+        await fixture.whenStable();
+        fixture.detectChanges();
+      }
+      const element = fixture.nativeElement as HTMLElement;
+
+      // `id = id` no lo respalda ninguna clave: es una unión solo de esta consulta.
+      expect(element.querySelector('.wire--query')).not.toBeNull();
+      expect(element.querySelector('.wire-label--query')?.getAttribute('title')).toContain(
+        'solo de esta consulta',
+      );
+      expect(element.querySelector('app-query-canvas .hint')?.textContent).toContain('punteada');
+    });
+
     it('marca columnas de cualquier caja y cambia el tipo de cruce en la propia caja', async () => {
       const fixture = await onCanvas();
       await addCustomers(fixture);
@@ -1656,6 +1707,193 @@ describe('QueryBuilder', () => {
 
       expect(sqlOf(fixture)).not.toContain('JOIN');
       expect(element.querySelectorAll('app-query-canvas .box')).toHaveLength(1);
+    });
+
+    it('con tres tablas permite referenciar la segunda o la principal sin alterar las otras uniones', async () => {
+      const fixture = await onCanvas();
+      await addCustomers(fixture);
+      await addCustomers(fixture);
+      const element = fixture.nativeElement as HTMLElement;
+      const open = () => {
+        element.querySelectorAll<HTMLButtonElement>('.wire-label')[1].click();
+        fixture.detectChanges();
+      };
+      const choose = (index: number, value: string) => {
+        const select = element.querySelectorAll<HTMLSelectElement>('.join-editor select')[index];
+        select.value = value;
+        select.dispatchEvent(new Event('change'));
+        fixture.detectChanges();
+      };
+      const apply = () => {
+        element.querySelector<HTMLButtonElement>('.join-editor > button')!.click();
+        fixture.detectChanges();
+      };
+      open();
+      const sources = element.querySelector<HTMLSelectElement>('.join-editor select')!;
+      expect([...sources.options].map((option) => option.value)).toEqual(['base', 'join:1']);
+      choose(0, 'join:1');
+      choose(1, 'name');
+      choose(2, 'name');
+      apply();
+      expect(sqlOf(fixture)).toContain('ON [t1].[name] = [t2].[name]');
+      expect(sqlOf(fixture)).toContain('ON [t0].[id] = [t1].[id]');
+      open();
+      choose(0, 'base');
+      choose(1, 'note');
+      apply();
+      expect(sqlOf(fixture)).toContain('ON [t0].[note] = [t2].[name]');
+      expect(sqlOf(fixture)).not.toContain('ON [t1].[name] = [t2].[name]');
+    });
+
+    it('la unión que se edita se marca y dice su igualdad completa mientras cambia', async () => {
+      const fixture = await onCanvas();
+      await addCustomers(fixture);
+      const element = fixture.nativeElement as HTMLElement;
+      const label = element.querySelector<HTMLButtonElement>('.wire-label')!;
+
+      // Señalar la etiqueta marca las dos filas que une, antes de abrir nada.
+      label.dispatchEvent(new Event('mouseenter'));
+      fixture.detectChanges();
+      expect(element.querySelectorAll('.row--related')).toHaveLength(2);
+      label.dispatchEvent(new Event('mouseleave'));
+      fixture.detectChanges();
+      expect(element.querySelectorAll('.row--related')).toHaveLength(0);
+
+      label.click();
+      fixture.detectChanges();
+      const equality = () => element.querySelector('.join-editor__equality')!.textContent!.trim();
+      expect(label.classList).toContain('is-selected');
+      expect(label.getAttribute('aria-pressed')).toBe('true');
+      expect(element.querySelector('.wire.is-selected')).not.toBeNull();
+      expect(equality()).toBe('t0.id = t1.id');
+
+      const select = element.querySelectorAll<HTMLSelectElement>('.join-editor select')[2];
+      select.value = 'name';
+      select.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+      expect(equality()).toBe('t0.id = t1.name');
+    });
+
+    it('cancelar la edición de la unión conserva el SQL y Escape conserva el compositor', async () => {
+      const fixture = await onCanvas();
+      await addCustomers(fixture);
+      const element = fixture.nativeElement as HTMLElement;
+      const before = sqlOf(fixture);
+      let closed = false;
+      fixture.componentInstance.closed.subscribe(() => (closed = true));
+      element.querySelector<HTMLButtonElement>('.wire-label')!.click();
+      fixture.detectChanges();
+      const select = element.querySelectorAll<HTMLSelectElement>('.join-editor select')[2];
+      select.value = 'name';
+      select.dispatchEvent(new Event('change'));
+      element
+        .querySelector('.join-editor')!
+        .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      fixture.detectChanges();
+      expect(sqlOf(fixture)).toBe(before);
+      expect(element.querySelector('.join-editor')).toBeNull();
+      expect(closed).toBe(false);
+    });
+
+    it('arrastrar el nombre entre la tercera y segunda tabla cambia la referencia y cancelar no la altera', async () => {
+      const fixture = await onCanvas();
+      await addCustomers(fixture);
+      await addCustomers(fixture);
+      const element = fixture.nativeElement as HTMLElement;
+      const name = element.querySelector('[data-box="join:2"][data-column="name"] .row__name')!;
+      const target = element.querySelector('[data-box="join:1"][data-column="name"]')!;
+      const descriptor = Object.getOwnPropertyDescriptor(document, 'elementFromPoint');
+      Object.defineProperty(document, 'elementFromPoint', {
+        configurable: true,
+        value: () => target,
+      });
+      const dispatch = (type: string, x: number) => {
+        name.dispatchEvent(
+          new PointerEvent(type, {
+            pointerId: 1,
+            button: 0,
+            clientX: x,
+            clientY: 100,
+            bubbles: true,
+          }),
+        );
+        fixture.detectChanges();
+      };
+      try {
+        dispatch('pointerdown', 400);
+        dispatch('pointermove', 500);
+        dispatch('pointerup', 500);
+        expect(sqlOf(fixture)).toContain('ON [t1].[name] = [t2].[name]');
+        const before = sqlOf(fixture);
+        dispatch('pointerdown', 400);
+        dispatch('pointermove', 500);
+        expect((fixture.componentInstance as any).fieldDragging()).toBe(true);
+        dispatch('pointercancel', 500);
+        expect(sqlOf(fixture)).toBe(before);
+        expect((fixture.componentInstance as any).fieldDragging()).toBe(false);
+      } finally {
+        if (descriptor) Object.defineProperty(document, 'elementFromPoint', descriptor);
+        else Reflect.deleteProperty(document, 'elementFromPoint');
+      }
+    });
+
+    it('mover una tabla conserva la posición de las otras y cancelar no guarda el arrastre', async () => {
+      const fixture = await onCanvas();
+      await addCustomers(fixture);
+      await addCustomers(fixture);
+      const element = fixture.nativeElement as HTMLElement;
+      const builder = fixture.componentInstance as any;
+      const boxes = element.querySelectorAll<HTMLElement>('.box');
+      const before = { x: boxes[2].style.left, y: boxes[2].style.top };
+      const dispatch = (target: Element, type: string, x: number, y: number) => {
+        target.dispatchEvent(
+          new PointerEvent(type, {
+            pointerId: 1,
+            button: 0,
+            clientX: x,
+            clientY: y,
+            bubbles: true,
+          }),
+        );
+        fixture.detectChanges();
+      };
+      const head = boxes[1].querySelector('.box__head')!;
+      dispatch(head, 'pointerdown', 380, 30);
+      dispatch(head, 'pointermove', 430, 90);
+      expect({ x: boxes[2].style.left, y: boxes[2].style.top }).toEqual(before);
+      dispatch(head, 'pointercancel', 430, 90);
+      expect(builder.layout()).toBeUndefined();
+      dispatch(head, 'pointerdown', 380, 30);
+      dispatch(head, 'pointermove', 430, 90);
+      dispatch(head, 'pointerup', 430, 90);
+      expect(builder.layout()['join:2']).toEqual({
+        x: parseFloat(before.x),
+        y: parseFloat(before.y),
+      });
+    });
+
+    it('arrastrar el fondo desplaza el lienzo sin cambiar la consulta ni las posiciones guardadas', async () => {
+      const fixture = await onCanvas();
+      const element = fixture.nativeElement as HTMLElement;
+      const before = sqlOf(fixture);
+      const surface = element.querySelector('.surface')!;
+      const viewport = element.querySelector<HTMLElement>('.canvas')!;
+      viewport.scrollLeft = 100;
+      viewport.scrollTop = 60;
+      for (const [type, clientX, clientY] of [
+        ['pointerdown', 100, 80],
+        ['pointermove', 70, 40],
+        ['pointerup', 70, 40],
+      ] as const) {
+        surface.dispatchEvent(
+          new PointerEvent(type, { pointerId: 1, button: 0, clientX, clientY, bubbles: true }),
+        );
+        fixture.detectChanges();
+      }
+      expect(viewport.scrollLeft).toBe(130);
+      expect(viewport.scrollTop).toBe(100);
+      expect(sqlOf(fixture)).toBe(before);
+      expect((fixture.componentInstance as any).layout()).toBeUndefined();
     });
 
     it('guarda las posiciones de las cajas con la composición', async () => {

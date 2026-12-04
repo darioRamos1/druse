@@ -277,3 +277,43 @@ export function statementAt(sql: string, offset: number): SqlStatement | null {
 
   return null;
 }
+
+/** Cuántas instrucciones tiene el texto y en cuál está el cursor. */
+export interface StatementScope {
+  readonly count: number;
+
+  /** Posición, desde 1, de la que ejecutaría «Ejecutar actual»; 0 si no hay ninguna. */
+  readonly current: number;
+}
+
+/**
+ * Lo que la barra necesita para nombrar el alcance antes de ejecutar.
+ *
+ * «Ejecutar todo» y «Ejecutar actual» se parecen mucho hasta que el documento
+ * tiene varias instrucciones; decir cuántas hay y cuál cae bajo el cursor es lo
+ * que permite saber qué va a salir sin probarlo. La posición se recibe como
+ * línea y columna, que es lo que informa el editor.
+ */
+export function statementScope(sql: string, line: number, column: number): StatementScope {
+  const statements = statementsOf(sql);
+
+  if (statements.length === 0) {
+    return { count: 0, current: 0 };
+  }
+
+  const lines = sql.split('\n');
+  let offset = 0;
+
+  for (let index = 0; index < Math.min(line - 1, lines.length); index++) {
+    offset += lines[index].length + 1;
+  }
+
+  offset += Math.max(0, column - 1);
+
+  const active = statementAt(sql, offset);
+  const current = active
+    ? statements.findIndex((statement) => statement.startOffset === active.startOffset) + 1
+    : 0;
+
+  return { count: statements.length, current };
+}

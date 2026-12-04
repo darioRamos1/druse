@@ -1041,6 +1041,119 @@ h3 {
 .download-details code {
   color: #e1d7f5;
 }
+/* Guía «¿Qué edición necesito?»: una tabla de motores por edición. En móvil la
+   tabla cabe sin desplazarse: columnas estrechas y encabezados que se parten. */
+.edition-guide {
+  margin-bottom: 28px;
+  padding: 24px 22px;
+  border: 1px solid #4a405e;
+  border-radius: 10px;
+  background: #171322;
+}
+.edition-guide h3 {
+  font-size: 21px;
+  margin: 0 0 8px;
+}
+.edition-guide p,
+.edition-guide-notes {
+  color: #c1b8d5;
+  font-size: 13px;
+  line-height: 1.7;
+}
+.edition-guide p {
+  margin: 0 0 16px;
+}
+.edition-guide strong {
+  color: #e1d7f5;
+}
+.engine-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  margin-bottom: 16px;
+  font-size: 13px;
+}
+.engine-table caption {
+  text-align: left;
+  color: #aaa2b9;
+  font-size: 12px;
+  padding-bottom: 8px;
+}
+.engine-table th,
+.engine-table td {
+  padding: 9px 10px;
+  border-bottom: 1px solid #342c45;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.engine-table thead th {
+  color: #e1d7f5;
+  font-size: 12px;
+}
+.engine-table th[scope='row'],
+.engine-table thead th:first-child {
+  text-align: left;
+  width: 34%;
+  color: #e1d7f5;
+  font-weight: 600;
+}
+.engine-table sup a {
+  margin-left: 2px;
+  color: #c7b6ef;
+  text-decoration: underline;
+}
+.engine-yes {
+  color: #91cbb4;
+  font-weight: 600;
+}
+.engine-no {
+  color: #aaa2b9;
+}
+.edition-guide-notes {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12px;
+}
+.first-try {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  margin-top: 16px;
+  padding: 24px 26px;
+  border: 1px solid #7a64e680;
+  border-radius: 10px;
+  background: radial-gradient(ellipse at 100% 0%, #8270d51c, transparent 65%), #1c1827;
+}
+.first-try h3 {
+  font-size: 21px;
+  margin: 4px 0 8px;
+}
+.first-try p:not(.eyebrow) {
+  margin: 0;
+  max-width: 560px;
+  color: #c1b8d5;
+  font-size: 13px;
+  line-height: 1.7;
+}
+.first-try .button {
+  flex: none;
+  text-align: center;
+}
+.download-choice {
+  display: grid;
+  gap: 10px;
+}
+.download-choice ul {
+  margin: 0;
+  padding-left: 18px;
+}
+.download-choice li + li {
+  margin-top: 6px;
+}
+.download-choice strong {
+  color: #e1d7f5;
+}
 .download-copy p a {
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -1597,7 +1710,52 @@ details > p {
     grid-template-columns: 1fr;
   }
 }
+.bi-status-ok {
+  border-color: #91cbb44d;
+  background: #91cbb414;
+  color: var(--green);
+}
+.bi-stage {
+  margin: 0 0 6px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.bi-stage .bi-status {
+  margin-left: 0;
+  margin-right: 6px;
+}
+.bi-features {
+  margin: 12px 0 18px;
+  padding-left: 18px;
+  line-height: 1.7;
+}
 @media (max-width: 760px) {
+  .first-try {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .edition-guide {
+    padding: 20px 14px;
+  }
+  .engine-table {
+    font-size: 12px;
+  }
+  .engine-table th,
+  .engine-table td {
+    padding: 8px 4px;
+  }
+  .engine-table thead th {
+    font-size: 10px;
+    padding-inline: 1px;
+    overflow-wrap: normal;
+  }
+  .engine-table th[scope='row'],
+  .engine-table thead th:first-child {
+    width: 32%;
+    font-size: 11px;
+    padding-inline: 2px;
+    overflow-wrap: normal;
+  }
   .bi-grid {
     grid-template-columns: 1fr;
   }

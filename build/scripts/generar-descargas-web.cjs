@@ -6,9 +6,21 @@ const { execFileSync } = require('node:child_process');
 
 const DEFAULT_REPOSITORY = 'darioRamos1/druse';
 const EDITIONS = [
-  { id: 'comunidad', title: 'Comunidad', description: 'PostgreSQL, SQL Server, MySQL/MariaDB y SQLite. Sin controladores de Oracle ni IBM.', recommended: true },
+  { id: 'comunidad', title: 'Comunidad', description: 'PostgreSQL, SQL Server, MySQL y SQLite. Sin Oracle ni IBM Informix. La más ligera para empezar.', recommended: true },
+  { id: 'sin-informix', title: 'Sin Informix', description: 'Lo de Comunidad y además Oracle, sin el controlador de IBM Informix.' },
   { id: 'completo', title: 'Completa', description: 'Todos los motores de Druse, incluidos Oracle e IBM Informix.' },
-  { id: 'sin-informix', title: 'Sin Informix', description: 'Los motores de la edición completa, incluido Oracle, sin el controlador de IBM Informix.' },
+];
+
+// Motores por edición, tal como los fija docs/distribucion/edicion-comunidad.md y
+// la matriz de motores. El orden de las columnas es el de lectura: de menos a más.
+const TABLE_EDITIONS = ['comunidad', 'sin-informix', 'completo'];
+const ENGINES = [
+  { name: 'PostgreSQL', editions: ['comunidad', 'sin-informix', 'completo'] },
+  { name: 'SQL Server', editions: ['comunidad', 'sin-informix', 'completo'] },
+  { name: 'MySQL y MariaDB', note: '1', editions: ['comunidad', 'sin-informix', 'completo'] },
+  { name: 'SQLite', editions: ['comunidad', 'sin-informix', 'completo'] },
+  { name: 'Oracle', editions: ['sin-informix', 'completo'] },
+  { name: 'IBM Informix', note: '2', editions: ['completo'] },
 ];
 
 function escapeHtml(value) {
@@ -94,6 +106,27 @@ function downloadButton(url, title, edition, secondary = false) {
     : `<span class="download-unavailable">${title}: aún no disponible</span>`;
 }
 
+function renderEngineTable() {
+  const heads = TABLE_EDITIONS.map(id => `<th scope="col">${EDITIONS.find(edition => edition.id === id).title}</th>`).join('');
+  const rows = ENGINES.map(engine => `<tr><th scope="row">${engine.name}${engine.note ? `<sup><a href="#nota-motor-${engine.note}" aria-label="Nota ${engine.note}">${engine.note}</a></sup>` : ''}</th>${TABLE_EDITIONS.map(id => engine.editions.includes(id) ? '<td><span class="engine-yes">Sí</span></td>' : '<td><span class="engine-no" aria-label="No incluido">—</span></td>').join('')}</tr>`).join('\n              ');
+  return `        <div class="edition-guide">
+          <h3 id="edition-guide-title">¿Qué edición necesito?</h3>
+          <p class="edition-guide-lead">Elige según los motores que vas a usar. Si dudas, empieza por Comunidad: SQLite viene en las tres.</p>
+          <table class="engine-table" aria-describedby="edition-guide-title">
+            <caption>Motores incluidos en cada edición de Druse</caption>
+            <thead><tr><th scope="col">Motor</th>${heads}</tr></thead>
+            <tbody>
+              ${rows}
+            </tbody>
+          </table>
+          <p class="edition-guide-rule"><strong>En una frase:</strong> si solo usas PostgreSQL, SQL Server, MySQL o SQLite, Comunidad. Si necesitas Oracle, Sin Informix. Si necesitas Informix, Completa.</p>
+          <ol class="edition-guide-notes">
+            <li id="nota-motor-1">MariaDB se anuncia por su compatibilidad con MySQL, pero todavía no la hemos probado contra un servidor real.</li>
+            <li id="nota-motor-2">Informix solo se comprueba en integración continua, no contra instalaciones de otras personas.</li>
+          </ol>
+        </div>`;
+}
+
 function renderDownloads(release) {
   const cards = release.editions.map(edition => `          <article class="download-edition" aria-labelledby="edition-${edition.id}">
             <p class="download-edition-label">${edition.recommended ? 'PARA EMPEZAR' : 'OTRAS OPCIONES'}</p>
@@ -113,14 +146,36 @@ function renderDownloads(release) {
           </div>
           <img class="download-logo" src="./assets/druse.png" alt="" width="100" height="100" />
         </div>
+${renderEngineTable()}
         <div class="download-editions">
 ${cards}
         </div>
+        <div class="first-try">
+          <div>
+            <p class="eyebrow">TU PRIMERA PRUEBA</p>
+            <h3>Una consulta con SQLite en diez minutos.</h3>
+            <p>Con cualquier edición puedes crear una base de ejemplo, consultar tres ventas ficticias y exportar el resultado. SQLite viene en las tres ediciones y no necesita servidor, usuario ni contraseña.</p>
+          </div>
+          <a class="button button-primary" href="./primeros-pasos.html">Hacer la prueba de diez minutos</a>
+        </div>
         <div class="download-details">
-          <p><strong>¿Instalador o portable?</strong> El instalador es la opción recomendada para uso habitual. Para usar el portable, extrae todo el ZIP y abre <code>druse.exe</code>. Las conexiones y preferencias se guardan en tu perfil de Windows; no se trasladan al copiar la carpeta.</p>
-          <p>El portable requiere Microsoft Edge WebView2 instalado. El instalador puede descargarlo si falta. Los paquetes no tienen firma Authenticode; Windows puede mostrar SmartScreen. ${release.legacy ? 'Esta beta no se actualiza automáticamente. ' : ''}Consulta las limitaciones y comprobaciones de cada versión antes de descargar.</p>
+          <div class="download-choice">
+            <p><strong>¿Instalador o portable?</strong></p>
+            <ul>
+              <li><strong>Instalador (recomendado).</strong> Se instala como un programa de Windows y es la opción para el uso habitual. Si falta Microsoft Edge WebView2, puede descargarlo.</li>
+              <li><strong>Portable (ZIP).</strong> No instala nada: extrae todo el ZIP en una carpeta y abre <code>druse.exe</code>. Sirve para probar Druse sin instalarlo. Necesita Microsoft Edge WebView2 ya instalado.</li>
+            </ul>
+            <p>En ambos casos las conexiones y preferencias se guardan en tu perfil de Windows: copiar la carpeta del portable no las traslada.</p>
+          </div>
+          <p>Los paquetes no tienen firma Authenticode; Windows puede mostrar SmartScreen. ${release.legacy ? 'Esta beta no se actualiza automáticamente. ' : ''}Consulta las limitaciones y comprobaciones de cada versión antes de descargar.</p>
           <p><a href="${escapeHtml(release.url)}">Notas de la versión y comprobaciones</a> · <a href="${escapeHtml(release.hashes)}">Hashes SHA-256</a> · <a href="./primeros-pasos.html">Prueba SQLite de diez minutos</a> · <a href="https://github.com/darioRamos1/druse/blob/main/CODE_SIGNING_POLICY.md">Política de firma</a></p>
         </div>`;
+}
+
+// La página de avance de Reportes BI separa lo publicado de lo que está en
+// desarrollo; solo el número de versión sale del catálogo, para no repetirlo a mano.
+function renderPublishedVersion(release) {
+  return `Druse ${escapeHtml(release.version)}`;
 }
 
 function renderGuide(release) {
@@ -150,6 +205,7 @@ function generatePages(releases, root, repository = DEFAULT_REPOSITORY) {
   const pages = [
     ['landing/index.html', 'descargas', renderDownloads(release)],
     ['landing/primeros-pasos.html', 'descarga-guia', renderGuide(release)],
+    ['landing/reportes-bi.html', 'version-publicada', renderPublishedVersion(release)],
   ].map(([file, name, content]) => {
     const destination = path.join(root, file);
     return [destination, replaceRegion(fs.readFileSync(destination, 'utf8'), name, content)];
@@ -175,7 +231,7 @@ function main(args) {
   console.log(`Novedades web: ${news.map(entry => entry.version).join(', ')}.`);
 }
 
-module.exports = { EDITIONS, parseVersion, compareVersions, selectRelease, renderDownloads, renderGuide, replaceRegion, generatePages, escapeHtml };
+module.exports = { EDITIONS, parseVersion, compareVersions, selectRelease, renderDownloads, renderGuide, renderEngineTable, renderPublishedVersion, ENGINES, replaceRegion, generatePages, escapeHtml };
 if (require.main === module) {
   try { main(process.argv.slice(2)); }
   catch (error) { console.error(`No se actualizaron las descargas: ${error.message}`); process.exitCode = 1; }

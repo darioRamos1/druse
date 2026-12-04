@@ -198,6 +198,13 @@
   --dr-accent-line: rgb(var(--dr-accent-rgb) / 45%);
   --dr-accent-line-strong: rgb(var(--dr-accent-rgb) / 55%);
 
+  // Anillo de foco de teclado. Casi opaco (el 55 % de «line-strong» se perdía
+  // sobre fondos de acento tenue) y un único valor para toda la app, de modo
+  // que ningún componente tenga un foco más débil que otro.
+  --dr-focus-ring: rgb(var(--dr-accent-rgb) / 92%);
+  --dr-focus-ring-width: 2px;
+  --dr-focus-ring-offset: 2px;
+
   // Texto que va **encima** del acento, no al lado.
   // El acento oscuro predeterminado es suficientemente claro para requerir tinta.
   --dr-text-on-accent: rgb(12 16 24);
@@ -386,6 +393,7 @@
   --dr-accent-line-soft: rgb(var(--dr-accent-rgb) / 28%);
   --dr-accent-line: rgb(var(--dr-accent-rgb) / 48%);
   --dr-accent-line-strong: rgb(var(--dr-accent-rgb) / 62%);
+  --dr-focus-ring: rgb(var(--dr-accent-rgb) / 95%);
 
   --dr-text-on-accent: hsl(var(--dr-hue) calc(0% * var(--dr-sat-scale)) 100%);
 

@@ -6,6 +6,8 @@ Actualización del 14 de octubre: añadidas fichas de `Microsoft.NETCore.App.Run
 
 Actualización del 28 de octubre: [revisadas diez versiones exactas del grafo de los PR 51 y 55](../../revisiones/actualizacion-nuget-pr55-2026-10-28.md). Los textos originales de esas versiones coinciden con archivos existentes y conservan nuevas fichas de procedencia, `nuspec` y `.nupkg`. Para las tres entradas SQLitePCLRaw 2.1.13, cuyo `nuspec` no declara commit, se archiva el generador de versión del commit de mantenimiento que declara 2.1.13; esa correspondencia por versión no demuestra equivalencia entre fuentes y binarios. La API de Comunidad resultante selecciona 37 entradas y 37 textos únicos.
 
+Actualización del 4 de diciembre: [revisadas tres versiones de parche del grafo de Comunidad](../../revisiones/actualizacion-nuget-parches-2026-12-04.md) (`Microsoft.AspNetCore.OpenApi/10.0.15`, `Microsoft.OpenApi/2.13.1` y `SSH.NET/2026.0.1`). Sus textos originales coinciden byte a byte con archivos existentes, que las fichas nuevas referencian sin duplicarlos, junto con la procedencia, el `nuspec` y el `.nupkg` de cada versión. El catálogo pasa a 64 fichas; la API de Comunidad sigue seleccionando 37 entradas.
+
 Se han recuperado textos para las 28 entradas que no tenían aviso local en la [revisión inicial](../../revisiones/licencias-comunidad-2026-09-21.md). Esto resuelve la localización de esos textos; **no cierra la revisión de compatibilidad, redistribución ni elegibilidad para SignPath**.
 
 ## Procedencia

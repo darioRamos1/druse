@@ -38,11 +38,8 @@
     [class.is-active]="freeText()"
     [disabled]="disabled()"
     [attr.aria-pressed]="freeText()"
-    [title]="
-      freeText()
-        ? 'Volver al selector del tipo'
-        : 'Escribir a mano, para expresiones como CURRENT_TIMESTAMP'
-    "
+    [title]="(freeText() ? 'valueInput.backToPicker' : 'valueInput.freeText') | t"
+    [attr.aria-label]="(freeText() ? 'valueInput.backToPicker' : 'valueInput.freeText') | t"
     (click)="toggleFreeText()"
   >
     <app-icon name="edit" [size]="12" />

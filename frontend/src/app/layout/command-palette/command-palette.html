@@ -54,44 +54,61 @@
       role="listbox"
       [attr.aria-label]="'palette.results' | t"
     >
-      @for (item of items(); track item.id; let index = $index) {
-        <button
-          type="button"
-          class="result"
-          [id]="'palette-option-' + index"
-          role="option"
-          [class.is-selected]="index === selected()"
-          [class.is-unavailable]="!!item.disabledReason"
-          [attr.aria-selected]="index === selected()"
-          [attr.aria-disabled]="item.disabledReason ? 'true' : null"
-          [attr.title]="item.disabledReason ?? item.hint"
-          (mouseenter)="selected.set(index)"
-          (click)="run(item)"
-        >
-          <span class="result__icon">
-            @if (item.kind === 'connection') {
-              <app-engine-badge [engine]="item.connection.engine" />
-            } @else if (item.kind === 'tab') {
-              <app-icon name="new-query" [size]="13" />
-            } @else if (item.kind === 'object') {
-              <app-icon name="table" [size]="13" />
-            } @else if (item.kind === 'snippet') {
-              <app-icon name="save" [size]="13" />
-            } @else {
-              <app-icon name="console" [size]="13" />
-            }
-          </span>
-          <span class="result__text">
-            <strong>{{ item.label }}</strong>
-            <small [class.result__reason]="!!item.disabledReason">{{
-              item.disabledReason ?? item.hint
-            }}</small>
-          </span>
-          @if (item.kind === 'snippet' && confirmingDelete() === item.snippet.id) {
-            <span class="result__warn">{{ 'palette.deleteAgain' | t }}</span>
+      @for (group of groups(); track group.kind + group.start) {
+        <div class="group" role="group" [attr.aria-labelledby]="'palette-group-' + group.start">
+          <p class="group__title" [id]="'palette-group-' + group.start" role="presentation">
+            {{ 'palette.group' | t: { kind: group.kind } }}
+          </p>
+          @for (item of group.items; track item.id; let offset = $index) {
+            @let index = group.start + offset;
+            <button
+              type="button"
+              class="result"
+              [id]="'palette-option-' + index"
+              role="option"
+              [class.is-selected]="index === selected()"
+              [class.is-unavailable]="!!item.disabledReason"
+              [attr.aria-selected]="index === selected()"
+              [attr.aria-disabled]="item.disabledReason ? 'true' : null"
+              [attr.title]="item.disabledReason ?? item.hint"
+              (mouseenter)="selected.set(index)"
+              (click)="run(item)"
+            >
+              <span class="result__icon">
+                @if (item.kind === 'connection') {
+                  <app-engine-badge [engine]="item.connection.engine" />
+                } @else if (item.kind === 'tab') {
+                  <app-icon name="new-query" [size]="13" />
+                } @else if (item.kind === 'object') {
+                  <app-icon name="table" [size]="13" />
+                } @else if (item.kind === 'snippet') {
+                  <app-icon name="save" [size]="13" />
+                } @else {
+                  <app-icon name="console" [size]="13" />
+                }
+              </span>
+              <span class="result__text">
+                <span class="result__name">
+                  <strong>{{ item.label }}</strong>
+                  @if (item.qualifier) {
+                    <span class="result__qualifier">{{ item.qualifier }}</span>
+                  }
+                </span>
+                <small [class.result__reason]="!!item.disabledReason">{{
+                  item.disabledReason ?? item.hint
+                }}</small>
+              </span>
+              @if (item.kind === 'snippet' && confirmingDelete() === item.snippet.id) {
+                <span class="result__warn">{{ 'palette.deleteAgain' | t }}</span>
+              }
+              <!-- Los bloques ya dicen qué es cada cosa; entre las tablas
+                   todavía conviene separar tabla de vista. -->
+              @if (item.kind === 'object') {
+                <span class="result__kind">{{ kindLabel(item) }}</span>
+              }
+            </button>
           }
-          <span class="result__kind">{{ kindLabel(item) }}</span>
-        </button>
+        </div>
       } @empty {
         <p class="empty">{{ 'palette.empty' | t }}</p>
       }

@@ -207,6 +207,17 @@ export interface AiErrorAttachment {
   readonly error: AiExecutionError;
 }
 
+/**
+ * Un fragmento de SQL marcado en el editor para que el asistente lo explique.
+ *
+ * Es el único SQL que viaja mientras está adjunto: no la pestaña entera, que
+ * es justo lo que la persona quiso dejar fuera al seleccionar.
+ */
+export interface AiSelectionAttachment {
+  readonly source: AiSource;
+  readonly sql: string;
+}
+
 /** Un turno de la conversación. */
 export interface AiMessage {
   readonly role: AiRole;

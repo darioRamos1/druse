@@ -23,6 +23,21 @@
     </button>
   </header>
 
+  <div class="search">
+    <input
+      #search
+      type="search"
+      class="search__input"
+      autocomplete="off"
+      [attr.aria-label]="'settings.search.label' | t"
+      [placeholder]="'settings.search.placeholder' | t"
+      [value]="query()"
+      (input)="onSearchInput(search.value)"
+      (keydown)="onSearchKeydown($event, search)"
+      (keydown.escape)="onSearchEscape($event, search)"
+    />
+  </div>
+
   <nav class="categories" role="tablist" [attr.aria-label]="'settings.sections' | t">
     @for (item of sections; track item.id) {
       <button
@@ -30,9 +45,9 @@
         role="tab"
         [id]="'settings-tab-' + item.id"
         [attr.aria-controls]="'settings-panel-' + item.id"
-        [attr.aria-selected]="section() === item.id"
+        [attr.aria-selected]="!searching() && section() === item.id"
         [attr.tabindex]="section() === item.id ? 0 : -1"
-        [class.is-active]="section() === item.id"
+        [class.is-active]="!searching() && section() === item.id"
         (click)="selectSection(item.id)"
         (keydown)="onSectionKeydown($event, $index)"
       >
@@ -42,6 +57,27 @@
   </nav>
 
   <div #body class="body">
+    @if (searching()) {
+      <div class="search-results" (keydown)="onResultKeydown($event, search)">
+        @if (results().length) {
+          <ul class="search-results__list" [attr.aria-label]="'settings.search.results' | t">
+            @for (match of results(); track match.entry.id) {
+              <li>
+                <button type="button" class="search-result" (click)="openResult(match.entry)">
+                  <span class="search-result__title">{{ match.title }}</span>
+                  <span class="search-result__where">{{ match.where }}</span>
+                </button>
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="section__hint" role="status">{{ 'settings.search.empty' | t }}</p>
+        }
+      </div>
+    }
+    <!-- Los paneles siguen en el árbol mientras se busca: solo se ocultan, para
+         no perder lo escrito en ellos ni reconstruir la vista previa. -->
+    <div class="panels" [hidden]="searching()">
     <div
       class="settings-panel"
       role="tabpanel"
@@ -49,7 +85,7 @@
       aria-labelledby="settings-tab-appearance"
       [hidden]="section() !== 'appearance'"
     >
-      <section class="section">
+      <section class="section" id="settings-item-language">
         <h3 class="section__title">{{ 'settings.language.title' | t }}</h3>
         <p class="section__hint">{{ 'settings.language.hint' | t }}</p>
         <div
@@ -85,7 +121,7 @@
         }
       </section>
 
-      <section class="section">
+      <section class="section" id="settings-item-theme">
         <h3 class="section__title">{{ 'settings.theme.title' | t }}</h3>
         <div class="choice" role="group" [attr.aria-label]="'settings.theme.title' | t">
           <button
@@ -111,7 +147,7 @@
         </div>
       </section>
 
-      <section class="section">
+      <section class="section" id="settings-item-scale">
         <h3 class="section__title">{{ 'settings.scale.title' | t }}</h3>
         <p class="section__hint">{{ 'settings.scale.hint' | t }}</p>
 
@@ -129,7 +165,7 @@
         </label>
       </section>
 
-      <section class="section">
+      <section class="section" id="settings-item-accent">
         <h3 class="section__title">{{ 'settings.accent.title' | t }}</h3>
         <p class="section__hint">{{ 'settings.accent.hint' | t }}</p>
 
@@ -164,7 +200,7 @@
         </div>
       </section>
 
-      <section class="section">
+      <section class="section" id="settings-item-tint">
         <h3 class="section__title">{{ 'settings.tint.title' | t }}</h3>
         <p class="section__hint">{{ 'settings.tint.hint' | t }}</p>
 
@@ -206,7 +242,7 @@
       aria-labelledby="settings-tab-editor"
       [hidden]="section() !== 'editor'"
     >
-      <section class="section">
+      <section class="section" id="settings-item-editor-font">
         <h3 class="section__title">{{ 'settings.font.title' | t }}</h3>
         <div class="field">
           <span class="field__label">{{ 'settings.font.label' | t }}</span>
@@ -230,7 +266,7 @@
         </div>
       </section>
 
-      <section class="section">
+      <section class="section" id="settings-item-editor-background">
         <h3 class="section__title">{{ 'settings.background.title' | t }}</h3>
         <p class="section__hint">{{ 'settings.background.hint' | t }}</p>
 
@@ -374,7 +410,7 @@
         <app-grid-preview [label]="'settings.grid.preview' | t" />
       </div>
 
-      <section class="section">
+      <section class="section" id="settings-item-grid-background">
         <h3 class="section__title">{{ 'settings.grid.background.title' | t }}</h3>
         <p class="section__hint">{{ 'settings.grid.background.hint' | t }}</p>
         <button
@@ -481,7 +517,7 @@
         <h3 class="section__title">{{ 'settings.grid.title' | t }}</h3>
         <p class="section__hint">{{ 'settings.grid.hint' | t }}</p>
 
-        <div class="field">
+        <div class="field" id="settings-item-grid-font-size">
           <span class="field__label">{{ 'settings.grid.size' | t }}</span>
           <div
             class="choice choice--wrap"
@@ -500,9 +536,17 @@
               </button>
             }
           </div>
+          <button
+            type="button"
+            class="link link--inline"
+            [disabled]="gridSizeIsDefault()"
+            (click)="resetGridSize()"
+          >
+            {{ 'settings.grid.resetSize' | t }}
+          </button>
         </div>
 
-        <div class="field">
+        <div class="field" id="settings-item-grid-font">
           <span class="field__label">{{ 'settings.grid.font' | t }}</span>
           <div class="choice" role="group" [attr.aria-label]="'settings.grid.fontGroup' | t">
             <button
@@ -526,7 +570,7 @@
           </div>
         </div>
 
-        <label class="checkbox">
+        <label class="checkbox" id="settings-item-grid-zebra">
           <input
             type="checkbox"
             [checked]="grid().zebra"
@@ -539,7 +583,7 @@
         </label>
       </section>
 
-      <section class="section">
+      <section class="section" id="settings-item-grid-colors">
         <h3 class="section__title">{{ 'settings.grid.colors.title' | t }}</h3>
         <p class="section__hint">{{ 'settings.grid.colors.hint' | t }}</p>
 
@@ -581,7 +625,7 @@
       aria-labelledby="settings-tab-privacy"
       [hidden]="section() !== 'privacy'"
     >
-      <app-privacy-notice />
+      <app-privacy-notice id="settings-item-privacy" />
     </div>
     <div
       class="settings-panel"
@@ -591,7 +635,10 @@
       [hidden]="section() !== 'whatsNew'"
     >
       @for (note of releaseNotes(); track note.version) {
-        <section class="section release">
+        <section
+          class="section release"
+          [attr.id]="$first ? 'settings-item-whats-new' : null"
+        >
           <h3 class="section__title release__head">
             <span>{{ 'settings.whatsNew.version' | t: { version: note.version } }}</span>
             @if (note.version === updates.info()?.version) {
@@ -614,7 +661,7 @@
       aria-labelledby="settings-tab-about"
       [hidden]="section() !== 'about'"
     >
-      <section class="section update">
+      <section class="section update" id="settings-item-updates">
         <h3 class="section__title">{{ 'settings.about.title' | t }}</h3>
 
         @if (updates.info(); as info) {
@@ -720,7 +767,7 @@
         el peor para buscarlo. Lo que lleva dentro está pensado para poder
         enseñarlo: los registros van saneados desde que se escriben.
       -->
-        <div class="diagnostics">
+        <div class="diagnostics" id="settings-item-diagnostics">
           <button
             type="button"
             class="secondary"
@@ -746,7 +793,7 @@
         que no hay garantía y dónde leer la licencia. Sin enlace: el diálogo no
         abre el navegador, y la copia que importa es la que viaja instalada.
       -->
-      <section class="section license">
+      <section class="section license" id="settings-item-license">
         <h3 class="section__title">{{ 'settings.license.title' | t }}</h3>
         <!-- Una frase por párrafo, con los nombres de archivo dentro: partirla
              impediría traducirla, porque cada idioma los coloca en otro sitio. -->
@@ -778,10 +825,17 @@
         </p>
       </section>
     </div>
+    </div>
   </div>
 
   <footer class="foot">
-    <button type="button" class="link" [disabled]="!customized()" (click)="reset()">
+    <button
+      type="button"
+      class="link"
+      id="settings-item-reset-appearance"
+      [disabled]="!customized()"
+      (click)="reset()"
+    >
       {{ 'settings.resetAppearance' | t }}
     </button>
     <button type="button" class="primary" (click)="closed.emit()">{{ 'common.done' | t }}</button>

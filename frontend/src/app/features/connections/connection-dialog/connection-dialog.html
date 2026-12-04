@@ -101,21 +101,13 @@
 
     <h3 class="section">{{ 'connection.section.connection' | t }}</h3>
     <div class="grid">
-      <label class="field field--wide">
-        <span class="field__label">{{ 'connection.name' | t }}</span>
-        <input
-          class="field__input"
-          type="text"
-          [(ngModel)]="name"
-          [placeholder]="namePlaceholder()"
-          [class.is-invalid]="fieldError('name')"
-          [attr.aria-invalid]="!!fieldError('name')"
-          aria-describedby="connection-name-error"
-        />
-        @if (fieldError('name'); as error) {
-          <span class="field__error" id="connection-name-error">{{ error }}</span>
-        }
-      </label>
+      <!--
+        En un motor que es un archivo, el archivo va primero: es lo único que
+        hay que decidir, y al elegirlo se propone el nombre a partir de él.
+      -->
+      @if (!esArchivo()) {
+        <ng-container [ngTemplateOutlet]="nameField" />
+      }
 
       @if (pideServidor()) {
         <label class="field field--host">
@@ -125,6 +117,7 @@
           <input
             class="field__input"
             type="text"
+            data-field="host"
             [(ngModel)]="host"
             [class.is-invalid]="fieldError('host')"
             [attr.aria-invalid]="!!fieldError('host')"
@@ -184,56 +177,10 @@
         </label>
       }
 
-      <label class="field field--wide">
-        <span class="field__label">{{ databaseLabel() }}</span>
-        <span class="picker">
-          <input
-            class="field__input"
-            type="text"
-            list="connection-databases"
-            [(ngModel)]="database"
-            [placeholder]="databasePlaceholder()"
-            [class.is-invalid]="fieldError('database')"
-            [attr.aria-invalid]="!!fieldError('database')"
-            aria-describedby="connection-database-detail"
-          />
-          <!-- Preguntar exige conectar, así que es un botón y no algo que pase
-               solo mientras se escribe el servidor. En un motor que es un
-               archivo no hay nada que preguntar: la base es el archivo. -->
-          @if (!esArchivo()) {
-            <button
-              type="button"
-              class="picker__load"
-              [disabled]="loadingDatabases()"
-              (click)="loadDatabases()"
-            >
-              {{ (loadingDatabases() ? 'connection.searching' : 'connection.searchDatabases') | t }}
-            </button>
-          } @else if (puedeCrear()) {
-            <!-- Dos acciones y no una: abrir un archivo que ya está y nombrar
-                 uno que todavía no existe son diálogos distintos del sistema, y
-                 el primero no deja hacer lo segundo. -->
-            <button type="button" class="picker__load" (click)="elegirArchivo()">
-              {{ 'connection.browse' | t }}
-            </button>
-            <button type="button" class="picker__load" [disabled]="creando()" (click)="crearBase()">
-              {{ (creando() ? 'connection.creating' : 'connection.createNew') | t }}
-            </button>
-          }
-        </span>
-        <datalist id="connection-databases">
-          @for (option of databases(); track option) {
-            <option [value]="option"></option>
-          }
-        </datalist>
-        @if (fieldError('database'); as error) {
-          <span class="field__error" id="connection-database-detail">{{ error }}</span>
-        } @else {
-          <span class="field__hint" id="connection-database-detail">
-            {{ databaseHint() }}
-          </span>
-        }
-      </label>
+      <ng-container [ngTemplateOutlet]="databaseField" />
+      @if (esArchivo()) {
+        <ng-container [ngTemplateOutlet]="nameField" />
+      }
 
       @if (supportsWindowsAuth()) {
         <div class="field field--wide">
@@ -284,9 +231,13 @@
           <span class="secret">
             <input
               class="field__input"
+              data-field="password"
               [type]="passwordVisible() ? 'text' : 'password'"
               [(ngModel)]="password"
               autocomplete="off"
+              [class.is-invalid]="fieldError('password')"
+              [attr.aria-invalid]="!!fieldError('password')"
+              aria-describedby="connection-password-error"
             />
             <button
               type="button"
@@ -301,6 +252,9 @@
               <app-icon [name]="passwordVisible() ? 'eye-off' : 'eye'" [size]="13" />
             </button>
           </span>
+          @if (fieldError('password'); as error) {
+            <span class="field__error" id="connection-password-error">{{ error }}</span>
+          }
         </label>
       } @else if (pideIdentidad()) {
         <!-- Sin este aviso, el hueco donde estaban usuario y contraseña haría
@@ -529,7 +483,7 @@
          serviría para perderlo sin querer. -->
     @if (!editing()) {
       <label class="checkbox">
-        <input type="checkbox" [(ngModel)]="save" />
+        <input type="checkbox" [(ngModel)]="save" [disabled]="purpose() === 'report'" />
         <span>
           {{ 'connection.save' | t }}
           <span class="checkbox__hint">{{ 'connection.saveHint' | t }}</span>
@@ -571,10 +525,27 @@
       </label>
     }
 
-    @if (feedback(); as message) {
-      <p class="feedback" [attr.data-kind]="feedbackKind()" role="status">{{ message }}</p>
-    }
   </div>
+
+  <!--
+    Fuera del cuerpo que se desplaza: el resultado de una prueba y lo que se va
+    a guardar se leen junto al botón que lo decide, aunque el formulario largo
+    deje el final fuera de la vista.
+  -->
+  <section class="summary" [attr.aria-label]="'connection.summary.label' | t">
+    @if (feedback(); as message) {
+      <p class="feedback" [attr.data-kind]="feedbackKind()" role="status">
+        {{ message }}
+        @if (feedbackKind() === 'error' && retryHint(); as hint) {
+          <span class="feedback__retry">{{ hint }}</span>
+        }
+      </p>
+    }
+    <p class="summary__line" [attr.title]="destination()">{{ destination() }}</p>
+    @if (savePlan(); as plan) {
+      <p class="summary__line summary__line--save">{{ plan }}</p>
+    }
+  </section>
 
   <footer class="foot">
     <button
@@ -604,7 +575,7 @@
       </button>
     }
     <span class="foot__spacer"></span>
-    <button type="button" class="btn" (click)="close()">{{ 'common.cancel' | t }}</button>
+    <button type="button" class="btn" (click)="close()" [disabled]="purpose() === 'report' && connecting()">{{ 'common.cancel' | t }}</button>
     @if (editing() && purpose() === 'edit') {
       <!-- Guardar y conectar son cosas distintas: quien corrige el puerto de una
            conexión de producción no está pidiendo entrar en ella. -->
@@ -612,9 +583,81 @@
         {{ (saving() ? 'connection.saving' : 'connection.saveChanges') | t }}
       </button>
     } @else {
-      <button type="button" class="btn btn--primary" [disabled]="connecting()" (click)="connect()">
-        {{ (connecting() ? 'connection.connecting' : 'connection.connect') | t }}
+      <button type="button" class="btn btn--primary" [disabled]="connecting() || testing() || testingTunnel()" (click)="connect()">
+        {{ (connecting() ? 'connection.connecting' : purpose() === 'report' ? 'reports.source.register' : 'connection.connect') | t }}
       </button>
     }
   </footer>
 </div>
+
+<ng-template #nameField>
+      <label class="field field--wide">
+        <span class="field__label">{{ 'connection.name' | t }}</span>
+        <input
+          class="field__input"
+          type="text"
+          [(ngModel)]="name"
+          [placeholder]="namePlaceholder()"
+          [class.is-invalid]="fieldError('name')"
+          [attr.aria-invalid]="!!fieldError('name')"
+          aria-describedby="connection-name-error"
+        />
+        @if (fieldError('name'); as error) {
+          <span class="field__error" id="connection-name-error">{{ error }}</span>
+        }
+      </label>
+</ng-template>
+
+<ng-template #databaseField>
+      <label class="field field--wide">
+        <span class="field__label">{{ databaseLabel() }}</span>
+        <span class="picker">
+          <input
+            class="field__input"
+            type="text"
+            list="connection-databases"
+            data-field="database"
+            [(ngModel)]="database"
+            [placeholder]="databasePlaceholder()"
+            [class.is-invalid]="fieldError('database')"
+            [attr.aria-invalid]="!!fieldError('database')"
+            aria-describedby="connection-database-detail"
+          />
+          <!-- Preguntar exige conectar, así que es un botón y no algo que pase
+               solo mientras se escribe el servidor. En un motor que es un
+               archivo no hay nada que preguntar: la base es el archivo. -->
+          @if (!esArchivo()) {
+            <button
+              type="button"
+              class="picker__load"
+              [disabled]="loadingDatabases()"
+              (click)="loadDatabases()"
+            >
+              {{ (loadingDatabases() ? 'connection.searching' : 'connection.searchDatabases') | t }}
+            </button>
+          } @else if (puedeCrear()) {
+            <!-- Dos acciones y no una: abrir un archivo que ya está y nombrar
+                 uno que todavía no existe son diálogos distintos del sistema, y
+                 el primero no deja hacer lo segundo. -->
+            <button type="button" class="picker__load" (click)="elegirArchivo()">
+              {{ 'connection.browse' | t }}
+            </button>
+            <button type="button" class="picker__load" [disabled]="creando()" (click)="crearBase()">
+              {{ (creando() ? 'connection.creating' : 'connection.createNew') | t }}
+            </button>
+          }
+        </span>
+        <datalist id="connection-databases">
+          @for (option of databases(); track option) {
+            <option [value]="option"></option>
+          }
+        </datalist>
+        @if (fieldError('database'); as error) {
+          <span class="field__error" id="connection-database-detail">{{ error }}</span>
+        } @else {
+          <span class="field__hint" id="connection-database-detail">
+            {{ databaseHint() }}
+          </span>
+        }
+      </label>
+</ng-template>

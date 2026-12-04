@@ -1093,6 +1093,28 @@ export class ResultsGrid {
   }
 
   /**
+   * Copia todas las filas que pasan los filtros, con todas las columnas.
+   *
+   * Es el alcance «Filas visibles» del menú de exportar: lo que se está mirando,
+   * sin volver a la base. Sale de `visibleRows`, así que incluye las filas que
+   * pasan el filtro aunque no estén pintadas, y no incluye las que no se
+   * cargaron por el límite del editor.
+   */
+  async copyVisible(): Promise<void> {
+    const columns = this.resultSet().columns;
+
+    await this.copy(
+      formatSelection(
+        {
+          columns: [...columns],
+          rows: this.visibleRows().map((row) => columns.map((_, i) => this.shownValue(row, i))),
+        },
+        'excel',
+      ),
+    );
+  }
+
+  /**
    * Lo seleccionado, tal como se ve.
    *
    * Sale de `visibleRows` y no de las filas pintadas: una columna seleccionada se

@@ -23,6 +23,16 @@ public sealed record ReportJoinResult(
     /// tal cual contaría la misma meta varias veces: hay que agregarlas a su nivel.
     /// </summary>
     public IReadOnlyList<string> RepeatedColumns { get; init; } = [];
+
+    /// <summary>
+    /// Las primeras filas de la izquierda que no encontraron pareja, con sus
+    /// columnas de origen. Con un contador solo se sabe cuántas son; con unas
+    /// cuantas a la vista se ve por qué: una clave con espacios, otro formato.
+    /// </summary>
+    public IReadOnlyList<IReadOnlyList<object?>> UnmatchedLeftSample { get; init; } = [];
+
+    /// <summary>Lo mismo para las filas de la derecha que nadie usó.</summary>
+    public IReadOnlyList<IReadOnlyList<object?>> UnmatchedRightSample { get; init; } = [];
 }
 
 /// <summary>La unión se detuvo por claves repetidas donde no se esperaban.</summary>
@@ -40,6 +50,9 @@ public sealed class ReportJoinDuplicateKeysException(UserMessage localized, IRea
 public static class ReportJoin
 {
     private const int DuplicateSamples = 3;
+
+    /// <summary>Filas sin pareja que se enseñan de cada lado.</summary>
+    public const int UnmatchedSamples = 20;
 
     private static readonly HashSet<string> NumericTypes =
     [
@@ -123,10 +136,13 @@ public static class ReportJoin
         var rightIndex = new Dictionary<object[], RightEntry>(KeyComparer);
         var duplicates = new List<string>();
         var rightWithoutKey = 0;
+        // En el orden del origen, para enseñar después las que no se usaron.
+        var rightOrder = new List<(IReadOnlyList<object?> Row, object[]? Key)>(right.Rows.Count);
         foreach (var row in right.Rows)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var key = ReadKey(row, rightColumns);
+            rightOrder.Add((row, key));
             if (key is null)
             {
                 rightWithoutKey++;
@@ -150,6 +166,7 @@ public static class ReportJoin
         var rows = new List<IReadOnlyList<object?>>(left.Rows.Count);
         var emptyRight = new object?[right.Columns.Count];
         var unmatchedLeft = 0;
+        var unmatchedLeftSample = new List<IReadOnlyList<object?>>();
         var repeated = false;
         foreach (var row in left.Rows)
         {
@@ -169,6 +186,11 @@ public static class ReportJoin
             else
             {
                 unmatchedLeft++;
+                if (unmatchedLeftSample.Count < UnmatchedSamples)
+                {
+                    unmatchedLeftSample.Add(row);
+                }
+
                 if (kind == ReportJoinKind.Left)
                 {
                     rows.Add([.. row, .. emptyRight]);
@@ -191,6 +213,12 @@ public static class ReportJoin
             })).ToArray();
 
         var unmatchedRight = rightWithoutKey + rightIndex.Values.Count(entry => entry.Matches == 0);
+        // Una fila sin clave nunca encuentra pareja; con clave, si nadie la usó.
+        var unmatchedRightSample = rightOrder
+            .Where(entry => entry.Key is null || rightIndex[entry.Key].Matches == 0)
+            .Take(UnmatchedSamples)
+            .Select(entry => entry.Row)
+            .ToArray();
         var keyOrdinals = rightColumns.ToHashSet();
         return new ReportJoinResult(columns, rows, unmatchedLeft, unmatchedRight)
         {
@@ -202,6 +230,8 @@ public static class ReportJoin
                     .Select(column => $"derecha.{column.Name}")
                     .ToArray()
                 : [],
+            UnmatchedLeftSample = unmatchedLeftSample,
+            UnmatchedRightSample = unmatchedRightSample,
         };
     }
 

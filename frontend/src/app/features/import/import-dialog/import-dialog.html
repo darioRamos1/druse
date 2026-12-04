@@ -77,33 +77,64 @@
       </label>
     </div>
 
+    <!--
+      El emparejamiento se queda a la vista mientras se vuelve a revisar: es lo
+      que el usuario está corrigiendo, y desaparecer a cada cambio lo obligaría a
+      buscarlo otra vez.
+    -->
+    @if (mappingRows(); as rows) {
+      <table class="mapping">
+        <caption class="sr-only">
+          {{
+            'import.mapping' | t
+          }}
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">{{ 'import.sourceColumn' | t }}</th>
+            <th scope="col">{{ 'import.targetColumn' | t }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (mapping of rows; track mapping.source) {
+            <tr [class.is-ignored]="!mapping.target">
+              <td>{{ mapping.source }}</td>
+              <td>
+                @if (targetColumns().length > 0) {
+                  <!-- El valor va en cada opción: las crea el @for después del enlace del select. -->
+                  <select
+                    [attr.aria-label]="'import.targetFor' | t: { column: mapping.source }"
+                    [disabled]="busy()"
+                    (change)="setMapping(mapping.source, $any($event.target).value)"
+                  >
+                    <option value="" [selected]="!mapping.target">
+                      {{ 'import.notImported' | t }}
+                    </option>
+                    @for (column of targetColumns(); track column) {
+                      <option [value]="column" [selected]="column === mapping.target">
+                        {{ column }}
+                      </option>
+                    }
+                  </select>
+                } @else {
+                  {{ mapping.target ?? ('import.notImported' | t) }}
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+
+      @if (customMappings()) {
+        <p class="hint">{{ 'import.mappingEdited' | t }}</p>
+      }
+    }
+
     @if (preview(); as resumen) {
       <section class="preview">
         <h3 class="preview__title">
           {{ 'import.ready' | t: { count: resumen.rowCount } }}
         </h3>
-
-        <table class="mapping">
-          <caption class="sr-only">
-            {{
-              'import.mapping' | t
-            }}
-          </caption>
-          <thead>
-            <tr>
-              <th scope="col">{{ 'import.sourceColumn' | t }}</th>
-              <th scope="col">{{ 'import.targetColumn' | t }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (mapping of resumen.mappings; track mapping.source) {
-              <tr [class.is-ignored]="!mapping.target">
-                <td>{{ mapping.source }}</td>
-                <td>{{ mapping.target ?? ('import.notImported' | t) }}</td>
-              </tr>
-            }
-          </tbody>
-        </table>
 
         @if (resumen.missingRequired.length > 0) {
           <p class="warn">
@@ -147,6 +178,14 @@
           </div>
         }
       </section>
+
+      @if (resumen.problems.length === 0) {
+        <app-operation-summary
+          [source]="sourceLabel()"
+          [target]="targetLabel()"
+          [effect]="'import.effect' | t: { count: resumen.rowCount }"
+        />
+      }
     }
   </div>
 
@@ -163,7 +202,11 @@
 
     <!-- Importar solo se ofrece después de mirar, y nunca con problemas dentro. -->
     <button type="button" class="btn btn--danger" [disabled]="!canImport()" (click)="run()">
-      {{ 'import.run' | t }}
+      {{
+        preview() && canImport()
+          ? ('import.runCount' | t: { count: preview()!.rowCount, table: table().name })
+          : ('import.run' | t)
+      }}
     </button>
   </footer>
 </div>

@@ -139,7 +139,9 @@ export class ExplorerStore {
   ): SchemaIndex {
     const schemas = new Set<string>();
     const relations: KnownRelation[] = [];
-    const database = activeDatabase?.toLowerCase();
+    const database = (
+      connectionId ? this.treeDatabase(connectionId, activeDatabase) : activeDatabase
+    )?.toLowerCase();
 
     const walk = (entries: readonly TreeEntry[]): void => {
       for (const entry of entries) {
@@ -627,8 +629,9 @@ export class ExplorerStore {
       return existing;
     }
 
+    const name = this.treeDatabase(connectionId, database);
     const databaseEntry = this._roots().find(
-      (entry) => entry.connectionId === connectionId && entry.object.name === database,
+      (entry) => entry.connectionId === connectionId && entry.object.name === name,
     );
 
     // Sin nodo no hay nada que recorrer, y darlo por precalentado impediría
@@ -660,6 +663,31 @@ export class ExplorerStore {
       // registra la carga del nodo cuando corresponde.
       this._primed.delete(key);
     }
+  }
+
+  /**
+   * El nombre con el que el árbol conoce la base que anuncia la sesión.
+   *
+   * Casi siempre es el mismo. En SQLite no: la sesión dice la ruta del archivo
+   * y el árbol tiene una sola base, `main`. Sin traducirlo, ni la paleta ni el
+   * autocompletado conocían una tabla hasta desplegar el árbol a mano.
+   *
+   * Solo se traduce la base del propio perfil, y solo si la conexión tiene una
+   * sola base: una pestaña que apunta a otra base todavía sin cargar no debe
+   * recibir las tablas de la que sí está.
+   */
+  private treeDatabase(
+    connectionId: string,
+    database: string | null | undefined,
+  ): string | null | undefined {
+    if (!database) return database;
+    const roots = this._roots().filter(
+      (entry) => entry.connectionId === connectionId && entry.object.kind === 'database',
+    );
+    const lower = database.toLowerCase();
+    if (roots.some((entry) => entry.object.name.toLowerCase() === lower)) return database;
+    const own = this._connections.find(connectionId)?.database;
+    return roots.length === 1 && own?.toLowerCase() === lower ? roots[0].object.name : database;
   }
 
   /** Trae las tablas y vistas de un esquema, sin desplegarlo. */

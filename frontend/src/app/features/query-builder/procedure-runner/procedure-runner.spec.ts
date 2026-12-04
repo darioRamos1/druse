@@ -116,9 +116,42 @@ describe('ProcedureRunner', () => {
   it('un valor sin escribir se señala antes de ejecutar', async () => {
     const fixture = await create();
 
-    expect(fixture.nativeElement.querySelector('.warning')?.textContent).toContain(
-      'Falta el valor de 1 parámetro',
+    expect(fixture.nativeElement.querySelector('.summary__missing')?.textContent).toContain(
+      'Falta el valor de @entrada',
     );
+  });
+
+  it('junto a Ejecutar resume qué recibe cada parámetro', async () => {
+    signature = {
+      ...conEntradaYSalida,
+      parameters: [
+        { name: '@a', dataType: 'int', direction: 'input', ordinal: 1, hasDefault: false },
+        { name: '@b', dataType: 'int', direction: 'input', ordinal: 2, hasDefault: false },
+        { name: '@c', dataType: 'int', direction: 'input', ordinal: 3, hasDefault: true },
+      ],
+    };
+    const fixture = await create();
+    const input = fixture.nativeElement.querySelector('.value .field') as HTMLInputElement;
+
+    input.value = '7';
+    input.dispatchEvent(new Event('input'));
+    const nulo = fixture.nativeElement.querySelectorAll('.parameter')[1].querySelectorAll(
+      '.modes button',
+    )[1] as HTMLButtonElement;
+    nulo.click();
+    fixture.detectChanges();
+
+    const summary = fixture.nativeElement.querySelector('.summary') as HTMLElement;
+    expect(summary.textContent).toContain('1 con valor · 1 como NULL · 1 omitido');
+    expect(summary.querySelector('.summary__missing')).toBeNull();
+    expect(nulo.getAttribute('aria-pressed')).toBe('true');
+
+    // NULL y omitir apagan la casilla igual; la frase dice qué llega.
+    const [, segundo, tercero] = [...fixture.nativeElement.querySelectorAll('.parameter')];
+    expect(segundo.querySelector('.consequence')?.textContent).toContain('Se envía NULL');
+    expect(tercero.querySelector('.consequence')?.textContent).toContain('No se envía');
+    expect(sqlOf(fixture)).toContain('@b = NULL');
+    expect(sqlOf(fixture)).not.toContain('@c');
   });
 
   it('lo escrito a mano en el SQL se conserva hasta tocar el formulario', async () => {

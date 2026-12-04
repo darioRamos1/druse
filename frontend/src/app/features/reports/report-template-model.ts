@@ -996,3 +996,35 @@ export function goalStarter(texts: StarterTexts): TemplateDocument {
     },
   };
 }
+
+/** Un bloque de la miniatura: qué dibuja y cuánto ocupa en la rejilla de 12 columnas. */
+export interface TemplateThumbBlock {
+  readonly visual: ReportVisualKind;
+  readonly width: number;
+  readonly height: number;
+}
+
+/** Más bloques no se distinguen en una miniatura; el resto lo cuenta el resumen. */
+const THUMB_BLOCKS = 6;
+
+/**
+ * La forma de la plantilla, para reconocerla sin leer: la primera página de un
+ * tablero con sus paneles a escala, o el reporte suelto a lo ancho.
+ */
+export function templateThumbnail(document: TemplateDocument): readonly TemplateThumbBlock[] {
+  const visualOf = (key: string): ReportVisualKind =>
+    document.reports.find((report) => report.key === key)?.visual ?? 'Table';
+  const panels = document.layout?.pages[0]?.panels ?? [];
+
+  if (panels.length > 0) {
+    return panels.slice(0, THUMB_BLOCKS).map((panel) => ({
+      visual: visualOf(panel.report),
+      width: panel.width,
+      height: panel.height,
+    }));
+  }
+
+  return document.reports
+    .slice(0, THUMB_BLOCKS)
+    .map((report) => ({ visual: report.visual, width: 12, height: 4 }));
+}

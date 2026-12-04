@@ -36,6 +36,9 @@
         />
 
         <p class="hint">{{ 'restore.keepsGoing' | t }}</p>
+        <button type="button" class="ghost" (click)="showInActivity()">
+          {{ 'activity.showJob' | t }}
+        </button>
       } @else {
         <div class="result" [class]="'result--' + progress.outcome.toLowerCase()">
           <h3 class="result__title">{{ outcomeLabel(progress.outcome) | t }}</h3>
@@ -90,6 +93,19 @@
 
           <span class="spacer"></span>
 
+          <button type="button" class="ghost" (click)="showInActivity()">
+            {{ 'activity.showJob' | t }}
+          </button>
+          <!--
+            Lo que no salió bien se vuelve a intentar desde la revisión, con el
+            mismo archivo, el mismo destino y el mismo nombre de base: elegirlos
+            otra vez es donde se cuela el error de restaurar sobre otra base.
+          -->
+          @if (progress.outcome !== 'Completed') {
+            <button type="button" class="ghost" (click)="backToReview()">
+              {{ 'restore.backToReview' | t }}
+            </button>
+          }
           <button type="button" class="ghost" (click)="another()">
             {{ 'restore.another' | t }}
           </button>
@@ -174,7 +190,9 @@
             </div>
             <div>
               <dt>{{ 'restore.source' | t }}</dt>
-              <dd>{{ manifest.database ?? '—' }}</dd>
+              <dd [attr.title]="sourceTitle(manifest.database)">
+                {{ sourceLabel(manifest.database) }}
+              </dd>
             </div>
             <div>
               <dt>{{ 'restore.createdAt' | t }}</dt>
@@ -221,7 +239,8 @@
                 @if (part.tag === 'target') {
                   <strong>{{ part.text }}</strong>
                 } @else {
-                  {{ part.text }}
+                  <!-- Sin espacios alrededor del texto: la coma que sigue al nombre iría separada de él. -->
+                  <ng-container>{{ part.text }}</ng-container>
                 }
               }
             </span>
@@ -295,6 +314,15 @@
             }
           </ul>
         }
+
+        @if (canRestore()) {
+          <app-operation-summary
+            [source]="recapSource()"
+            [target]="recapTarget()"
+            [effect]="recapEffect()"
+            [danger]="destination() === 'here' && found.collisions.length > 0"
+          />
+        }
       }
     </div>
 
@@ -308,7 +336,11 @@
 
       <span class="spacer"></span>
       <button type="button" class="primary" [disabled]="!canLaunch()" (click)="run()">
-        {{ (destination() === 'new' ? 'restore.createAndRun' : 'restore.run') | t }}
+        {{
+          destination() === 'new'
+            ? ('restore.createAndRunNamed' | t: { name: newDatabase().trim() || '…' })
+            : ('restore.runIn' | t: { target: target().label })
+        }}
       </button>
     </footer>
   }

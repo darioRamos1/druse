@@ -127,6 +127,15 @@
                         </option>
                       }
                     </select>
+                    @if (field.required && !assignment()[field.id]) {
+                      <!-- Sin esta columna algún panel no tendría qué dibujar. -->
+                      <span class="fields__missing">{{
+                        (options(field).length === 0
+                          ? 'reports.template.noMatchingColumn'
+                          : 'reports.template.chooseColumn'
+                        ) | t
+                      }}</span>
+                    }
                   </li>
                 }
               </ul>
@@ -178,6 +187,17 @@
     <!-- Vista previa de lo importado antes de guardarlo. -->
     <div class="sheet__body">
       <article class="card card--preview">
+        <!-- La forma de la plantilla, para reconocerla de un vistazo. -->
+        <div class="thumb" aria-hidden="true">
+          @for (block of thumbnail(document); track $index) {
+            <span
+              class="thumb__block"
+              [attr.data-visual]="block.visual"
+              [style.grid-column]="'span ' + block.width"
+              [style.grid-row]="'span ' + block.height"
+            ></span>
+          }
+        </div>
         <div class="card__head">
           <h3 class="card__name">{{ document.name }}</h3>
           <span class="chip">{{ scopeLabel(document.scope) }}</span>
@@ -239,6 +259,17 @@
         <ul class="cards" [attr.aria-label]="'reports.template.title' | t">
           @for (item of items(); track item.id) {
             <li class="card">
+              <!-- La forma de la plantilla, para reconocerla de un vistazo. -->
+              <div class="thumb" aria-hidden="true">
+                @for (block of thumbnail(item.document); track $index) {
+                  <span
+                    class="thumb__block"
+                    [attr.data-visual]="block.visual"
+                    [style.grid-column]="'span ' + block.width"
+                    [style.grid-row]="'span ' + block.height"
+                  ></span>
+                }
+              </div>
               <div class="card__head">
                 <h3 class="card__name">{{ item.document.name }}</h3>
                 <span class="chip" [class.chip--accent]="item.starter">

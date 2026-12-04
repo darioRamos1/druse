@@ -96,6 +96,30 @@
     <span>{{ 'diagram.bring' | t }}</span>
   </button>
 
+  <!-- De mirar relaciones a usarlas: la tabla marcada y sus vecinas por clave,
+       ya unidas en el compositor. Solo lee; no toca el esquema. -->
+  <button
+    type="button"
+    class="btn"
+    (click)="compose()"
+    [disabled]="composeTables() === null"
+    [title]="'diagram.composeHint' | t"
+  >
+    <svg
+      width="13"
+      height="13"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.8"
+      aria-hidden="true"
+    >
+      <path d="M4 6h16M4 12h10M4 18h6" />
+      <path d="M17 15l3 3-3 3" />
+    </svg>
+    <span>{{ 'diagram.compose' | t: { count: (composeTables()?.related?.length ?? 0) + 1 } }}</span>
+  </button>
+
   <span class="grow"></span>
 
   @if (summary().missing > 0) {

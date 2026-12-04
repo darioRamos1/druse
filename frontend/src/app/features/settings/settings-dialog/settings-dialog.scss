@@ -53,6 +53,92 @@
   border-color: var(--dr-accent-line);
   color: var(--dr-text);
 }
+.panels {
+  // Solo agrupa: el cuerpo es quien reparte el espacio entre paneles.
+  display: contents;
+}
+.panels[hidden] {
+  display: none;
+}
+
+.search {
+  flex: none;
+  padding: 10px 20px 0;
+
+  &__input {
+    width: 100%;
+    height: 32px;
+    padding: 0 10px;
+    border: 1px solid var(--dr-border-input);
+    border-radius: var(--dr-radius-sm);
+    background: transparent;
+    color: var(--dr-text);
+    font: inherit;
+  }
+}
+
+.search-results__list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.search-result {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--dr-radius-sm);
+  background: transparent;
+  color: var(--dr-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    background: var(--dr-surface-hover);
+    border-color: var(--dr-accent-line);
+  }
+
+  &__where {
+    color: var(--dr-text-tertiary);
+    font-size: var(--dr-font-size-xs);
+  }
+}
+
+// El ajuste al que se acaba de llegar: un halo que se apaga solo, para que el
+// ojo encuentre dónde ha caído el scroll sin dejar nada marcado después.
+.is-found {
+  border-radius: var(--dr-radius-sm);
+  animation: settings-found 1.8s ease-out;
+}
+
+@keyframes settings-found {
+  from {
+    background: var(--dr-accent-tint);
+    box-shadow: 0 0 0 6px var(--dr-accent-tint);
+  }
+  to {
+    background: transparent;
+    box-shadow: 0 0 0 6px transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  // Sin fundido: el realce se queda fijo y lo quita el temporizador.
+  .is-found {
+    animation: none;
+    background: var(--dr-accent-tint);
+  }
+}
+
 .settings-panel {
   display: flex;
   flex-direction: column;

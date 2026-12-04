@@ -43,6 +43,7 @@ interface PlacedBox extends CanvasBox {
 }
 
 interface DrawnLink extends CanvasLink {
+  readonly condition: string;
   readonly path: string;
   readonly mid: Point;
   readonly broken: boolean;
@@ -50,6 +51,13 @@ interface DrawnLink extends CanvasLink {
 
 /** Arrastre en curso: una caja que se mueve o una columna que se lleva a otra. */
 type Drag =
+  | {
+      readonly kind: 'pan';
+      readonly pointer: number;
+      readonly origin: Point;
+      readonly scroll: Point;
+      readonly moved: boolean;
+    }
   | {
       readonly kind: 'box';
       readonly key: string;
@@ -133,6 +141,8 @@ export class QueryCanvas {
   protected readonly maxRows = MAX_ROWS;
 
   private readonly _surface = viewChild.required<ElementRef<HTMLElement>>('surface');
+  private readonly _viewport = viewChild.required<ElementRef<HTMLElement>>('viewport');
+  private readonly _editor = viewChild<ElementRef<HTMLElement>>('editor');
   private readonly _menu = viewChild<ElementRef<HTMLElement>>('menu');
 
   /** Al abrir el menú, el foco va a su primera opción: si no, el teclado no llega. */
@@ -140,18 +150,131 @@ export class QueryCanvas {
     const menu = this._menu()?.nativeElement;
     menu?.querySelector<HTMLButtonElement>('button[data-target]')?.focus();
   });
+  private readonly focusEditor = effect(() => {
+    const editor = this._editor()?.nativeElement;
+    editor?.querySelector('select')?.focus({ preventScroll: true });
+    editor?.scrollIntoView?.({ block: 'nearest' });
+  });
 
   /** Búsqueda de columnas de cada caja, por clave. */
   protected readonly searches = signal<Readonly<Record<string, string>>>({});
 
   /** Posición de la caja que se está arrastrando, antes de guardarla. */
   private readonly _moving = signal<{ readonly key: string; readonly at: Point } | null>(null);
+  private readonly _positions = signal<CanvasLayout | null>(null);
 
   private readonly _drag = signal<Drag | null>(null);
   private readonly _pointer = signal<Point | null>(null);
 
   /** La columna cuyo menú «Cruzar con…» está abierto. */
   protected readonly menu = signal<ColumnEnd | null>(null);
+  protected readonly editing = signal<Connection | null>(null);
+  protected readonly editSources = computed(() => {
+    const edit = this.editing();
+    const index = this.boxes().findIndex((box) => box.joinId === edit?.joinId);
+    return this.boxes().slice(0, Math.max(0, index));
+  });
+  protected readonly editTarget = computed(() =>
+    this.boxes().find((box) => box.joinId === this.editing()?.joinId),
+  );
+  protected readonly editSource = computed(() =>
+    this.editSources().find((box) => box.joinId === this.editing()?.leftJoinId),
+  );
+  /**
+   * La igualdad completa de la unión que se edita, tal como quedará al aplicar.
+   *
+   * Los desplegables dicen cada pieza por separado; leída entera —«ur.IdUsuario
+   * = u.Id»— es como se comprueba que se une lo que se quería, sobre todo con
+   * dos apariciones de la misma tabla.
+   */
+  protected readonly editEquality = computed(() => {
+    const edit = this.editing();
+    const source = this.editSource();
+    const target = this.editTarget();
+
+    if (!edit || !source || !target) return '';
+
+    const left = edit.leftColumn || '…';
+    const right = edit.rightColumn || '…';
+
+    return `${source.alias || source.name}.${left} = ${target.alias || target.name}.${right}`;
+  });
+
+  /** La unión bajo el puntero o con el foco en su etiqueta: sus dos filas se marcan. */
+  protected readonly hoveredJoin = signal<number | null>(null);
+
+  /** Filas que hay que marcar por la unión señalada, como `caja|columna`. */
+  protected readonly relatedRows = computed(() => {
+    const id = this.hoveredJoin();
+    const link = id === null ? undefined : this.links().find((item) => item.joinId === id);
+
+    return new Set(
+      link ? [`${link.leftKey}|${link.leftColumn}`, `${link.key}|${link.rightColumn}`] : [],
+    );
+  });
+
+  /**
+   * La fila sobre la que se soltaría lo que se arrastra.
+   *
+   * Sin marca, con filas de 26 px no se sabía si el cable caía en `IdRol` o en la
+   * de al lado hasta soltarlo y leer la condición.
+   */
+  protected readonly dropRow = signal<ColumnEnd | null>(null);
+
+  protected isDropRow(box: CanvasBox, column: string): boolean {
+    const row = this.dropRow();
+    return row?.key === box.key && row.column === column;
+  }
+
+  protected readonly validEdit = computed(() => {
+    const edit = this.editing();
+    return (
+      !!edit &&
+      !!this.editSource()?.columns.some((column) => column.name === edit.leftColumn) &&
+      !!this.editTarget()?.columns.some((column) => column.name === edit.rightColumn)
+    );
+  });
+
+  protected editLink(link: CanvasLink): void {
+    const source = this.boxes().find((box) => box.key === link.leftKey);
+    if (!source) return;
+    this.menu.set(null);
+    this.editing.set({
+      joinId: link.joinId,
+      leftJoinId: source.joinId,
+      leftColumn: link.leftColumn,
+      rightColumn: link.rightColumn,
+    });
+  }
+
+  protected changeEditSource(key: string): void {
+    const source = this.editSources().find((box) => box.key === key);
+    const edit = this.editing();
+    if (!source || !edit) return;
+    this.editing.set({
+      ...edit,
+      leftJoinId: source.joinId,
+      leftColumn: source.columns[0]?.name ?? '',
+    });
+  }
+
+  protected changeEditColumn(side: 'leftColumn' | 'rightColumn', column: string): void {
+    this.editing.update((edit) => (edit ? { ...edit, [side]: column } : null));
+  }
+
+  protected applyConnection(): void {
+    const edit = this.editing();
+    if (!edit || !this.validEdit()) return;
+    this.connect.emit(edit);
+    this.closeEditor();
+  }
+
+  protected closeEditor(event?: Event): void {
+    event?.stopPropagation();
+    const id = this.editing()?.joinId;
+    this.editing.set(null);
+    this._surface().nativeElement.querySelector<HTMLButtonElement>(`[data-join="${id}"]`)?.focus();
+  }
 
   protected readonly placed = computed<readonly PlacedBox[]>(() => {
     const links = this.links();
@@ -169,7 +292,7 @@ export class QueryCanvas {
     });
 
     const moving = this._moving();
-    const saved = { ...(this.layout() ?? {}) };
+    const saved = { ...(this._positions() ?? this.layout() ?? {}) };
 
     if (moving) {
       saved[moving.key] = moving.at;
@@ -187,6 +310,11 @@ export class QueryCanvas {
       new Map(placed.map((box) => [box.key, box.height])),
     );
   });
+
+  /** Hay alguna unión que no sigue una clave de la base: entonces se explica el trazo. */
+  protected readonly hasQueryOnly = computed(() =>
+    this.links().some((link) => link.declared === false),
+  );
 
   protected readonly drawn = computed<readonly DrawnLink[]>(() => {
     const byKey = new Map(this.placed().map((box) => [box.key, box]));
@@ -209,6 +337,7 @@ export class QueryCanvas {
       return [
         {
           ...link,
+          condition: `${from.alias || from.name}.${link.leftColumn} = ${to.alias || to.name}.${link.rightColumn}`,
           path: wirePath(start, end, bend),
           mid: { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 },
           // Una columna que la tabla ya no tiene: el cruce existe, pero su
@@ -259,12 +388,30 @@ export class QueryCanvas {
     return { x: event.clientX - rect.left, y: event.clientY - rect.top };
   }
 
+  protected startPan(event: PointerEvent): void {
+    if (event.button !== 0 || (event.target as Element).closest('.box, button, .menu')) return;
+    event.preventDefault();
+    const viewport = this._viewport().nativeElement;
+    viewport.setPointerCapture?.(event.pointerId);
+    this._drag.set({
+      kind: 'pan',
+      pointer: event.pointerId,
+      origin: { x: event.clientX, y: event.clientY },
+      scroll: { x: viewport.scrollLeft, y: viewport.scrollTop },
+      moved: false,
+    });
+  }
+
   protected startBox(event: PointerEvent, box: PlacedBox): void {
     if (event.button !== 0 || (event.target as Element).closest('button, select, input')) {
       return;
     }
 
     const at = this.point(event);
+    event.preventDefault();
+    this._positions.set(
+      Object.fromEntries(this.placed().map((item) => [item.key, { x: item.x, y: item.y }])),
+    );
     (event.currentTarget as Element).setPointerCapture?.(event.pointerId);
     this._drag.set({
       kind: 'box',
@@ -300,6 +447,13 @@ export class QueryCanvas {
       return;
     }
 
+    if (drag.kind === 'pan') {
+      const viewport = this._viewport().nativeElement;
+      viewport.scrollLeft = drag.scroll.x + drag.origin.x - event.clientX;
+      viewport.scrollTop = drag.scroll.y + drag.origin.y - event.clientY;
+      return;
+    }
+
     const at = this.point(event);
 
     if (drag.kind === 'box') {
@@ -316,6 +470,8 @@ export class QueryCanvas {
     if (drag.kind === 'field' && drag.moved) {
       this.scrollNearEdge(event.clientY);
     }
+    this.dropRow.set(drag.moved ? this.rowUnder(event, drag.from) : null);
+
     if (!drag.moved && Math.hypot(at.x - drag.origin.x, at.y - drag.origin.y) >= DRAG_THRESHOLD) {
       this._drag.set({ ...drag, moved: true });
       if (drag.kind === 'field') this.fieldDrag.emit(true);
@@ -397,6 +553,16 @@ export class QueryCanvas {
     this._drag.set(null);
     this._pointer.set(null);
     this._client.set(null);
+    this.dropRow.set(null);
+
+    if (event.type === 'pointercancel') {
+      this._moving.set(null);
+      this._positions.set(null);
+      if (drag.kind === 'field' && drag.moved) this.fieldDrag.emit(false);
+      return;
+    }
+
+    if (drag.kind === 'pan') return;
 
     if (drag.kind === 'field') {
       if (!drag.moved) {
@@ -404,6 +570,13 @@ export class QueryCanvas {
       }
 
       this.fieldDrag.emit(false);
+      const target = document
+        .elementFromPoint(event.clientX, event.clientY)
+        ?.closest<HTMLElement>('[data-box][data-column]');
+      if (target) {
+        this.join(drag.from, { key: target.dataset['box']!, column: target.dataset['column']! });
+        return;
+      }
       const shelf = document
         .elementFromPoint(event.clientX, event.clientY)
         ?.closest<HTMLElement>('[data-shelf]');
@@ -416,11 +589,12 @@ export class QueryCanvas {
 
     if (drag.kind === 'box') {
       const moving = this._moving();
-      this._moving.set(null);
 
       if (drag.moved && moving) {
         this.layoutChange.emit(this.currentLayout(moving));
       }
+      this._moving.set(null);
+      this._positions.set(null);
       return;
     }
 
@@ -440,6 +614,20 @@ export class QueryCanvas {
     }
   }
 
+  /** La fila de otra caja que hay bajo el puntero; la de origen no cuenta. */
+  private rowUnder(event: PointerEvent, from: ColumnEnd): ColumnEnd | null {
+    const row = document
+      .elementFromPoint?.(event.clientX, event.clientY)
+      ?.closest<HTMLElement>('[data-box][data-column]');
+    const key = row?.dataset['box'];
+    const column = row?.dataset['column'];
+
+    if (!key || !column || key === from.key) return null;
+
+    const current = this.dropRow();
+    return current?.key === key && current.column === column ? current : { key, column };
+  }
+
   /** Todas las posiciones de ahora, para que mover una caja no recoloque las otras. */
   private currentLayout(moving: { key: string; at: Point }): CanvasLayout {
     const layout: Record<string, Point> = {};
@@ -456,6 +644,7 @@ export class QueryCanvas {
   protected openMenu(box: CanvasBox, column: string, event: Event): void {
     event.preventDefault();
     this.menu.set({ key: box.key, column });
+    this.editing.set(null);
   }
 
   protected closeMenu(event?: Event): void {
@@ -469,6 +658,7 @@ export class QueryCanvas {
     this.menu.set(null);
 
     if (connection) {
+      this.editing.set(null);
       this.connect.emit(connection);
     }
   }

@@ -88,6 +88,12 @@ describe('ReportWorkbench', () => {
     ) as HTMLButtonElement;
   }
 
+  function todosLosHechos(): string[] {
+    return [...(fixture.nativeElement as HTMLElement).querySelectorAll('.fact')].map(
+      (hecho) => hecho.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+    );
+  }
+
   async function crear(): Promise<void> {
     fixture = TestBed.createComponent(ReportWorkbench);
     fixture.componentRef.setInput('dataset', dataset);
@@ -210,6 +216,24 @@ describe('ReportWorkbench', () => {
       'Metas: La conexión de esta fuente ya no existe',
     );
     expect(el('.freshness').textContent).toContain('Datos del');
+
+    // Los tres momentos juntos: el dato bueno sigue, el intento dice que falló.
+    const hechos = todosLosHechos();
+
+    expect(hechos[0]).toMatch(/^Último dato válido.*Datos del/);
+    expect(hechos[1]).toMatch(/^Último intento.*Falló · A mano.*Ver por qué/);
+    expect(hechos[2]).toMatch(/^Programación.*Sin programar/);
+    expect(el('.freshness__zone').textContent).toContain('Horas de');
+
+    const aviso = el('#report-failure');
+    const enfocar = vi.spyOn(aviso, 'focus');
+
+    // jsdom no desplaza: basta con saber que se pidió.
+    aviso.scrollIntoView = vi.fn();
+
+    botón('Ver por qué').click();
+
+    expect(enfocar).toHaveBeenCalled();
   });
 
   it('programa la actualización semanal y enseña la próxima', async () => {
@@ -442,6 +466,116 @@ describe('ReportWorkbench', () => {
     });
     expect(el('.reports__tab[aria-selected="true"]').textContent).toContain('Reporte 1');
     expect(botón('Guardar reporte').disabled).toBe(true);
+  });
+
+  it('empieza por lo que se quiere ver y dice qué guarda cada botón', async () => {
+    await crear();
+    botón('Nuevo reporte').click();
+    fixture.detectChanges();
+
+    const propósitos = [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+        '.goals button',
+      ),
+    ];
+
+    expect(propósitos.map((button) => button.querySelector('strong')?.textContent?.trim())).toEqual(
+      ['Comparar categorías', 'Ver la evolución', 'Mostrar una cifra'],
+    );
+    expect(propósitos[0].getAttribute('aria-checked')).toBe('true');
+    expect(el('.inspector__scope').textContent).toContain(
+      'Las fuentes del conjunto se guardan aparte',
+    );
+
+    propósitos[2].click();
+    fixture.detectChanges();
+
+    expect(el('.choices [aria-checked="true"]').textContent).toContain('Indicador');
+    expect(propósitos[2].getAttribute('aria-checked')).toBe('true');
+    expect(el('.inspector').textContent).toContain('Meta');
+
+    let cerrado = false;
+    fixture.componentInstance.closeInspector.subscribe(() => (cerrado = true));
+    botón('Ver resultado').click();
+
+    expect(cerrado).toBe(true);
+  });
+
+  it('con un conjunto solo de texto, comparar categorías agrupa por lo que menos se repite y cuenta filas', async () => {
+    guardado = {
+      ...enero,
+      columns: [
+        { name: 'izquierda.usuario', dataType: 'varchar', clrType: 'String', ordinal: 0 },
+        { name: 'izquierda.rol', dataType: 'varchar', clrType: 'String', ordinal: 1 },
+      ],
+      rows: [
+        ['ana', 'admin'],
+        ['luis', 'lector'],
+        ['marta', 'lector'],
+        ['pepe', 'lector'],
+      ],
+    };
+    await crear();
+    botón('Nuevo reporte').click();
+    fixture.detectChanges();
+
+    [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+        '.goals button',
+      ),
+    ][0].click();
+    fixture.detectChanges();
+
+    const ajustes = (fixture.componentInstance as any).draft();
+    expect(ajustes.visual).toBe('Bar');
+    expect(ajustes.settings).toMatchObject({ category: 'izquierda.rol', aggregate: 'Count' });
+    expect(fixture.nativeElement.querySelectorAll('.chart__bar').length).toBe(2);
+  });
+
+  it('al cambiar de propósito no pisa la suma elegida si hay una cifra numérica', async () => {
+    await crear();
+    botón('Nuevo reporte').click();
+    fixture.detectChanges();
+
+    const workbench = fixture.componentInstance as any;
+    workbench.chooseAggregate('Average');
+    workbench.chooseGoal('figure');
+    workbench.chooseGoal('compare');
+    fixture.detectChanges();
+
+    expect(workbench.draft().settings).toMatchObject({
+      value: 'izquierda.venta',
+      aggregate: 'Average',
+    });
+  });
+
+  it('para ver la evolución sugiere las fechas como categoría', async () => {
+    guardado = {
+      ...enero,
+      columns: [
+        ...enero.columns,
+        { name: 'izquierda.mes', dataType: 'date', clrType: 'DateOnly', ordinal: 3 },
+      ],
+      rows: enero.rows.map((row) => [...row, '2026-01-01']),
+    };
+    await crear();
+    botón('Nuevo reporte').click();
+    fixture.detectChanges();
+
+    [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+        '.goals button',
+      ),
+    ][1].click();
+    fixture.detectChanges();
+
+    const categoría = el<HTMLSelectElement>('[data-field="category"] select');
+    const grupos = [...categoría.querySelectorAll('optgroup')];
+
+    expect(categoría.value).toBe('izquierda.mes');
+    expect(grupos[0].label).toBe('Encajan con esta visualización');
+    expect(grupos[0].textContent).toContain('Ventas.mes');
+    expect(grupos[1].textContent).toContain('Ventas.municipio');
   });
 
   it('conserva un borrador al cancelar el cambio de reporte', async () => {

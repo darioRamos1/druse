@@ -49,6 +49,15 @@ button {
 textarea:focus-visible,
 button:focus-visible,
 summary:focus-visible {
-  outline: 2px solid var(--dr-accent);
+  outline: 2px solid var(--dr-focus-ring);
   outline-offset: 2px;
+}
+
+// Lo que saldrá del equipo, en una línea bajo el título del adjunto.
+.sends {
+  display: block;
+  margin-top: 3px;
+  color: var(--dr-text-secondary);
+  font-weight: 400;
+  overflow-wrap: anywhere;
 }

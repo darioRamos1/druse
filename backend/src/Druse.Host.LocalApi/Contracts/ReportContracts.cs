@@ -80,6 +80,10 @@ public sealed record ReportJoinPreviewDto
     public int MatchedRows { get; init; }
     public int UnmatchedLeftRows { get; init; }
     public int UnmatchedRightRows { get; init; }
+
+    /// <summary>Hasta veinte filas de cada fuente sin pareja, con las columnas de su fuente.</summary>
+    public IReadOnlyList<IReadOnlyList<object?>> UnmatchedLeftSample { get; init; } = [];
+    public IReadOnlyList<IReadOnlyList<object?>> UnmatchedRightSample { get; init; } = [];
     public required IReadOnlyList<string> RepeatedColumns { get; init; }
     public bool IsSample { get; init; }
 }
@@ -174,6 +178,8 @@ internal static class ReportContractMapper
             MatchedRows = join.MatchedRows,
             UnmatchedLeftRows = join.UnmatchedLeftRows,
             UnmatchedRightRows = join.UnmatchedRightRows,
+            UnmatchedLeftSample = join.UnmatchedLeftSample,
+            UnmatchedRightSample = join.UnmatchedRightSample,
             RepeatedColumns = join.RepeatedColumns,
             IsSample = join.IsSample,
         });

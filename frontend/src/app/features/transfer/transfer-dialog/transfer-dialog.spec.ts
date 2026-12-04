@@ -3,6 +3,7 @@ import { Observable, of } from 'rxjs';
 
 import {
   ApplicationGateway,
+  TransferPreview,
   TransferRequest,
   TypeTranslation,
 } from '../../../core/application-gateway/application-gateway';
@@ -76,6 +77,20 @@ class FakeGateway implements Partial<ApplicationGateway> {
   ];
 
   lastCreate: TransferRequest | null = null;
+
+  previewTransfer(): Observable<TransferPreview> {
+    return of({
+      mappings: [],
+      missingRequired: [],
+      unmatchedSource: [],
+      issues: [],
+      rowsEstimated: 1200,
+      select: 'SELECT ...',
+      statements: ['INSERT ...'],
+      keyColumns: [],
+      translations: [],
+    });
+  }
 
   translateTransferTypes(): Observable<readonly TypeTranslation[]> {
     return of(this.translations);
@@ -384,5 +399,31 @@ describe('TransferDialog', () => {
 
     expect(gateway.lastCreate?.typeOverrides).toEqual({ telefono: 'nvarchar(400)' });
     expect(gateway.lastCreate?.target.name).toBe('pedidos_nueva');
+  });
+  /**
+   * Dos bases de nombre parecido solo se distinguen por la conexión: la ruta
+   * completa de cada lado va arriba, antes de revisar, y otra vez junto al botón.
+   */
+  it('dice conexión y base de cada lado, y junto al botón qué pasa en la receptora', async () => {
+    await elegirDestino();
+
+    const ruta = element.querySelector('.route')!.textContent!;
+    expect(ruta).toContain('Desarrollo › druse_test › public.pedidos');
+    expect(element.querySelector('.route__target')!.textContent).toBe(
+      'Producción › druse_test › public.pedidos_destino',
+    );
+
+    [...element.querySelectorAll<HTMLButtonElement>('.btn')]
+      .find((boton) => boton.textContent?.includes('Revisar destino'))!
+      .click();
+    await settle(fixture);
+
+    const resumen = element.querySelector('app-operation-summary')!.textContent!;
+    expect(resumen).toContain('Desarrollo › druse_test › public.pedidos · unas 1200 filas');
+    expect(resumen).toContain('Producción › druse_test › public.pedidos_destino');
+    expect(resumen).toContain('Añade las filas a pedidos_destino');
+    expect(
+      [...element.querySelectorAll<HTMLButtonElement>('.btn--danger')].at(-1)!.textContent!.trim(),
+    ).toBe('Copiar las filas a pedidos_destino');
   });
 });

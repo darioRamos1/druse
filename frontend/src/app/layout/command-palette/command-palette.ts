@@ -21,7 +21,17 @@ import { editorShortcutLabel, shortcutLabel } from '../../core/shortcuts/shortcu
 import { I18nService } from '../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
 
-type PaletteItem = { readonly disabledReason?: string | null } & (
+type PaletteItem = {
+  readonly disabledReason?: string | null;
+  /**
+   * Lo que distingue el resultado de otro con el mismo nombre, junto al nombre.
+   *
+   * Solo aparece cuando hay homónimos: dos tablas `usuario` de bases distintas
+   * o tres pestañas «accionista · SELECT». En la línea secundaria ya estaba,
+   * pero ahí hay que leer cada fila para encontrar la diferencia.
+   */
+  readonly qualifier?: string;
+} & (
   | {
       readonly id: string;
       readonly kind: 'command';
@@ -118,6 +128,9 @@ export default class CommandPalette implements AfterViewInit {
   /** El diagrama de donde se está trabajando. */
   readonly openDiagram = output<void>();
   readonly openReports = output<void>();
+
+  /** Pedir al asistente que explique el texto marcado en el editor. */
+  readonly explainSelection = output<void>();
 
   /** Abrir, confirmar o deshacer la transacción.
    *
@@ -218,6 +231,12 @@ export default class CommandPalette implements AfterViewInit {
         hint: 'palette.command.diagramHint',
       },
       {
+        id: 'explain-selection',
+        kind: 'command',
+        label: 'palette.command.explainSelection',
+        hint: 'palette.command.explainSelectionHint',
+      },
+      {
         id: 'reports',
         kind: 'command',
         label: 'palette.command.reports',
@@ -250,7 +269,8 @@ export default class CommandPalette implements AfterViewInit {
      * de volver a una era ir pasándolas de una en una. Aquí se busca por su
      * nombre, o por la conexión y la base contra las que trabaja.
      */
-    const tabs: PaletteItem[] = this.tabs().map((tab) => {
+    const repeatedTitles = repeated(this.tabs().map((tab) => tab.title));
+    const tabs: PaletteItem[] = this.tabs().map((tab, position, all) => {
       const connection = this.connections().find((item) => item.id === tab.connectionId);
       const estado = [
         tab.dirty ? this._i18n.t('palette.tab.unsaved') : '',
@@ -262,11 +282,18 @@ export default class CommandPalette implements AfterViewInit {
         ? `${connection.name} · ${tab.database ?? connection.database}`
         : this._i18n.t('palette.tab.noConnection');
 
+      // La primera línea del SQL es lo que más distingue dos pestañas con el
+      // mismo título: casi siempre difieren en la condición o en las columnas.
+      const sql = tab.sql.trim() ? oneLine(tab.sql) : '';
+
       return {
         id: `tab:${tab.id}`,
         kind: 'tab',
         label: tab.title,
-        hint: estado ? `${contexto} · ${estado}` : contexto,
+        hint: [contexto, estado, sql].filter(Boolean).join(' · '),
+        qualifier: repeatedTitles.has(searchable(tab.title))
+          ? this._i18n.t('palette.tab.position', { position: position + 1, total: all.length })
+          : undefined,
         tab,
       };
     });
@@ -280,22 +307,23 @@ export default class CommandPalette implements AfterViewInit {
       }),
       connection,
     }));
-    const objects: PaletteItem[] = this.nodes()
-      .filter((node) => node.kind === 'table' || node.kind === 'view')
-      .map((node) => ({
-        id: `object:${node.id}`,
-        kind: 'object',
-        label: node.label,
-        hint: this._i18n.t('palette.object.hint', {
-          connection:
-            this.connections().find((connection) => connection.id === node.connectionId)?.name ??
-            this._i18n.t('palette.object.connection'),
-          database: node.source.database ?? '',
-          name: `${node.source.schema ? `${node.source.schema}.` : ''}${node.source.name}`,
-          kind: node.kind,
-        }),
-        node,
-      }));
+    const tables = this.nodes().filter((node) => node.kind === 'table' || node.kind === 'view');
+    const repeatedNames = repeated(tables.map((node) => node.label));
+    const objects: PaletteItem[] = tables.map((node) => ({
+      id: `object:${node.id}`,
+      kind: 'object',
+      label: node.label,
+      hint: this._i18n.t('palette.object.hint', {
+        connection:
+          this.connections().find((connection) => connection.id === node.connectionId)?.name ??
+          this._i18n.t('palette.object.connection'),
+        database: node.source.database ?? '',
+        name: `${node.source.schema ? `${node.source.schema}.` : ''}${node.source.name}`,
+        kind: node.kind,
+      }),
+      qualifier: repeatedNames.has(searchable(node.label)) ? this.objectPath(node) : undefined,
+      node,
+    }));
 
     // Delante de las conexiones y las tablas: se guardan para usarlos, y quien
     // los busca sabe cómo se llaman.
@@ -329,6 +357,32 @@ export default class CommandPalette implements AfterViewInit {
     return wanted ? all.filter((item) => searchable(haystack(item)).includes(wanted)) : all;
   });
 
+  /**
+   * Los resultados en bloques por tipo, con el índice con el que los recorre el
+   * teclado.
+   *
+   * La lista sigue siendo una sola para las flechas: agrupar no debe obligar a
+   * saltar de bloque en bloque. Los bloques solo ponen un título donde empieza
+   * cada tipo, para que con setenta resultados se vea dónde están los comandos.
+   */
+  protected readonly groups = computed(() => {
+    const groups: { kind: PaletteItem['kind']; start: number; items: PaletteItem[] }[] = [];
+    this.items().forEach((item, index) => {
+      const last = groups.at(-1);
+      if (last?.kind === item.kind) last.items.push(item);
+      else groups.push({ kind: item.kind, start: index, items: [item] });
+    });
+    return groups;
+  });
+
+  /** Conexión, base y esquema de un objeto: lo que separa a dos homónimos. */
+  private objectPath(node: ExplorerNode): string {
+    const connection = this.connections().find((item) => item.id === node.connectionId)?.name;
+    // En SQLite base y esquema se llaman `main` los dos: repetirlo no distingue.
+    const parts = [connection, node.source.database, node.source.schema].filter(Boolean);
+    return parts.filter((part, index) => part !== parts[index - 1]).join(' · ');
+  }
+
   private commandDisabledReason(id: string): string | null {
     const tab = this.activeTab();
     const t = (key: string) => this._i18n.t(key);
@@ -358,6 +412,8 @@ export default class CommandPalette implements AfterViewInit {
         return this.tabs().length > 1 ? null : t('palette.disabled.otherTab');
       case 'copy-qualified-name':
         return tab?.sourceTable ? null : tableRequired;
+      case 'explain-selection':
+        return this.hasSelection() ? null : t('palette.disabled.selection');
       case 'diagram':
         if (!tab?.sourceTable || !tab.connectionId) return tableRequired;
         return this.hasConnection() ? null : connectionRequired;
@@ -507,6 +563,11 @@ export default class CommandPalette implements AfterViewInit {
           this.closeWithoutRestoringFocus();
           this.openReports.emit();
           return;
+        case 'explain-selection':
+          // El foco lo recibe el asistente, no el sitio desde el que se abrió la paleta.
+          this.closeWithoutRestoringFocus();
+          this.explainSelection.emit();
+          return;
         case 'transaction-begin':
           this.transaction.emit('begin');
           break;
@@ -522,7 +583,11 @@ export default class CommandPalette implements AfterViewInit {
           return;
       }
     } else if (item.kind === 'tab') {
+      // El foco va al editor de la pestaña elegida, no a donde estaba antes de
+      // abrir la paleta: quien vuelve a una consulta va a seguir escribiéndola.
+      this.closeWithoutRestoringFocus();
       this.activateTab.emit(item.tab.id);
+      return;
     } else if (item.kind === 'connection') {
       this.activateConnection.emit(item.connection.id);
     } else if (item.kind === 'snippet') {
@@ -636,7 +701,35 @@ function searchable(text: string): string {
 function haystack(item: PaletteItem): string {
   const alias = item.kind === 'command' && item.alias ? item.alias.replace(/[.]/g, ' ') : '';
 
-  return `${item.label} ${item.hint} ${alias}`;
+  return `${item.label} ${item.qualifier ?? ''} ${item.hint} ${alias}`;
+}
+
+/** Los nombres que aparecen más de una vez, sin distinguir mayúsculas ni tildes. */
+function repeated(names: readonly string[]): ReadonlySet<string> {
+  const seen = new Set<string>();
+  const twice = new Set<string>();
+  for (const name of names.map(searchable)) {
+    if (seen.has(name)) twice.add(name);
+    seen.add(name);
+  }
+  return twice;
+}
+
+/**
+ * El SQL de una pestaña en una línea.
+ *
+ * La primera línea sola no basta: quien escribe en varias líneas deja en ella
+ * «SELECT *», y la tabla y la condición —lo que distingue una pestaña de
+ * otra— quedan debajo.
+ */
+function oneLine(sql: string): string {
+  const text = sql
+    .split('\n')
+    .filter((line) => !line.trim().startsWith('--'))
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return text.length > 90 ? `${text.slice(0, 90).trimEnd()}…` : text;
 }
 
 function firstLine(sql: string): string {

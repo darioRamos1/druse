@@ -9,6 +9,7 @@ import {
   signal,
 } from '@angular/core';
 
+import { I18nService } from '../../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../../core/i18n/translate.pipe';
 import { WorkspaceStore } from '../../../core/workspace/workspace-store';
 import { Icon } from '../../../shared/ui/icon/icon';
@@ -57,6 +58,7 @@ interface ParameterDraft {
 })
 export class ProcedureRunner implements OnInit {
   private readonly _store = inject(WorkspaceStore);
+  private readonly _i18n = inject(I18nService);
 
   readonly procedure = input.required<DatabaseObject>();
   readonly engine = input.required<DatabaseEngine>();
@@ -101,6 +103,39 @@ export class ProcedureRunner implements OnInit {
       return draft.mode === 'value' && draft.text.trim().length === 0 && !parameter.hasDefault;
     }),
   );
+
+  protected readonly missingNames = computed(() =>
+    this.missing()
+      .map((parameter) => parameter.name)
+      .join(', '),
+  );
+
+  /**
+   * Cuántos parámetros van con valor, cuántos como NULL y cuántos se omiten.
+   *
+   * Se repite junto a «Ejecutar» porque es lo último que se mira: con seis
+   * parámetros, el que se quedó en NULL creyendo que se omitía ya no está a la
+   * vista.
+   */
+  protected readonly summary = computed(() => {
+    const counts = { value: 0, null: 0, omit: 0 };
+
+    for (const parameter of this.inputs()) {
+      const draft = this.draftFor(parameter);
+
+      if (draft.mode !== 'value' || draft.text.trim().length > 0) {
+        counts[draft.mode]++;
+      }
+    }
+
+    return [
+      counts.value > 0 ? this._i18n.t('runner.summary.values', { count: counts.value }) : null,
+      counts.null > 0 ? this._i18n.t('runner.summary.nulls', { count: counts.null }) : null,
+      counts.omit > 0 ? this._i18n.t('runner.summary.omitted', { count: counts.omit }) : null,
+    ]
+      .filter((part): part is string => part !== null)
+      .join(' · ');
+  });
 
   protected readonly sql = computed(() => {
     const override = this.sqlOverride();

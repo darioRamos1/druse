@@ -109,7 +109,7 @@ test('el menú comenta SQL y mantiene Cancelar, Commit y Rollback accesibles', a
   const response = page.waitForResponse(
     (r) => r.url().includes('/api/queries') && r.request().method() === 'POST',
   );
-  await toolbar.getByRole('button', { name: 'Ejecutar', exact: true }).click();
+  await toolbar.getByRole('button', { name: 'Ejecutar todo', exact: true }).click();
   await expect(
     toolbar.getByRole('button', { name: 'Cancelar', exact: true }),
   ).toBeVisible();

@@ -69,7 +69,7 @@
     position: relative;
     cursor: pointer;
     &:focus-visible {
-      outline: 2px solid var(--dr-accent-bright);
+      outline: 2px solid var(--dr-focus-ring);
       outline-offset: -2px;
     }
 
@@ -256,7 +256,7 @@
     cursor: default;
 
     &:focus-visible {
-      outline: 2px solid var(--dr-accent-bright);
+      outline: 2px solid var(--dr-focus-ring);
       outline-offset: -2px;
     }
 
@@ -313,8 +313,10 @@
   font-family: var(--dr-font-mono);
   font-size: 11px;
 
-  &:focus {
-    outline: none;
+  // Sin relleno ni borde propios: sin anillo no se vería dónde está el foco.
+  &:focus-visible {
+    outline: var(--dr-focus-ring-width, 2px) solid var(--dr-focus-ring);
+    outline-offset: 1px;
   }
 
   &::placeholder {

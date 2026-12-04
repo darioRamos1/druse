@@ -76,6 +76,12 @@ public sealed record ReportJoinPreview
 
     public int UnmatchedRightRows { get; init; }
 
+    /// <summary>Las primeras filas de la primera fuente que no encontraron pareja.</summary>
+    public IReadOnlyList<IReadOnlyList<object?>> UnmatchedLeftSample { get; init; } = [];
+
+    /// <summary>Las primeras filas de la segunda fuente que no se usaron.</summary>
+    public IReadOnlyList<IReadOnlyList<object?>> UnmatchedRightSample { get; init; } = [];
+
     public IReadOnlyList<string> RepeatedColumns { get; init; } = [];
 
     /// <summary>Alguna fuente quedó truncada: el cruce es una muestra y no se puede guardar.</summary>
@@ -156,6 +162,8 @@ public sealed class ReportDatasetPreviewService(
                 UnmatchedLeftRows = result.UnmatchedLeftRows,
                 UnmatchedRightRows = result.UnmatchedRightRows,
                 RepeatedColumns = result.RepeatedColumns,
+                UnmatchedLeftSample = result.UnmatchedLeftSample,
+                UnmatchedRightSample = result.UnmatchedRightSample,
                 IsSample = isSample,
             };
         }
@@ -197,8 +205,12 @@ public sealed class ReportDatasetPreviewService(
         TypedQueryResult data;
         try
         {
-            data = await queries.ReadAsync(
-                profile with { Database = source.Database }, credentials, ssh, source.Sql, cancellationToken);
+            // El catálogo de SQLite llama «main» al archivo abierto. El proveedor
+            // necesita su ruta para abrir la sesión independiente del reporte.
+            var useRegisteredFile = profile.Engine == DatabaseEngine.Sqlite
+                && string.Equals(source.Database, "main", StringComparison.OrdinalIgnoreCase);
+            var sourceProfile = useRegisteredFile ? profile : profile with { Database = source.Database };
+            data = await queries.ReadAsync(sourceProfile, credentials, ssh, source.Sql, cancellationToken);
         }
         catch (Exception exception) when (exception is NotSupportedException or UnsupportedEngineException)
         {

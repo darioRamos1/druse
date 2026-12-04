@@ -105,9 +105,15 @@
           {{ 'backup.copyReport' | t }}
         </button>
         <span class="spacer"></span>
+        <button type="button" class="ghost" (click)="showInActivity()">
+          {{ 'activity.showJob' | t }}
+        </button>
         <button type="button" class="primary" (click)="dismiss()">{{ 'common.close' | t }}</button>
       } @else {
         <span class="spacer"></span>
+        <button type="button" class="ghost" (click)="showInActivity()">
+          {{ 'activity.showJob' | t }}
+        </button>
         <button type="button" class="ghost" (click)="close()">
           {{ 'backup.background' | t }}
         </button>
@@ -170,6 +176,7 @@
                       class="profiles__delete"
                       (click)="deleteProfile(profile)"
                       [title]="'backup.deleteProfile' | t: { name: profile.name }"
+                      [attr.aria-label]="'backup.deleteProfile' | t: { name: profile.name }"
                     >
                       <app-icon name="trash" />
                     </button>
@@ -502,6 +509,13 @@
             @if (store.error(); as error) {
               <p class="error">{{ error }}</p>
             }
+
+            <app-operation-summary
+              [source]="recapSource()"
+              [target]="destination() || ('backup.noTarget' | t)"
+              [effect]="recapEffect()"
+              [danger]="replacesPrevious()"
+            />
           }
         }
       }
@@ -521,7 +535,7 @@
         </button>
       } @else {
         <button type="button" class="primary" [disabled]="!canRun()" (click)="run()">
-          {{ 'backup.run' | t }}
+          {{ 'backup.runCount' | t: { count: selectedCount() } }}
         </button>
       }
     </footer>

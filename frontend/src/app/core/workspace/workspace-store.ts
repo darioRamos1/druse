@@ -107,6 +107,8 @@ interface ExportTarget {
 export interface ProbeResult {
   readonly ok: boolean;
   readonly message: string;
+  /** El código del motor cuando rechazó la conexión, para señalar el dato culpable. */
+  readonly code?: string;
 }
 
 /**
@@ -148,11 +150,35 @@ export class WorkspaceStore {
 
   // --- Explorador ------------------------------------------------------------
 
-  /** Árbol aplanado, listo para pintar. */
-  readonly explorerNodes = this._explorer.nodes;
+  /**
+   * El árbol aplanado y listo para pintar, con la tabla de la pestaña activa
+   * marcada.
+   *
+   * Al volver a una pestaña de tabla se ve en el árbol de dónde sale; con dos
+   * `usuario` de bases distintas, es la forma de confirmar que es la buena sin
+   * leer la barra de la pestaña.
+   */
+  readonly explorerNodes = computed(() => this.markActiveTable(this._explorer.nodes()));
 
-  /** Todo el árbol cargado, con las ramas plegadas dentro. */
-  readonly catalogNodes = this._explorer.catalogNodes;
+  /**
+   * Todo el árbol cargado, con las ramas plegadas dentro.
+   *
+   * Lleva la misma marca: es lo que pinta el árbol mientras hay un filtro escrito.
+   */
+  readonly catalogNodes = computed(() => this.markActiveTable(this._explorer.catalogNodes()));
+
+  private markActiveTable(nodes: readonly ExplorerNode[]): readonly ExplorerNode[] {
+    const tab = this._tabStore.active();
+    const table = tab?.sourceTable;
+    if (!table || !tab.connectionId) return nodes;
+    return nodes.map((node) =>
+      node.connectionId === tab.connectionId &&
+      node.source.id === table.id &&
+      (node.source.database ?? '') === (table.database ?? '')
+        ? { ...node, selected: true }
+        : node,
+    );
+  }
 
   readonly searchableRelations = this._explorer.searchableRelations;
 
@@ -736,19 +762,7 @@ export class WorkspaceStore {
 
         const restored = saved
           .filter((profile) => !liveIds.has(profile.id))
-          .map<ConnectionSummary>((profile) => ({
-            id: profile.id,
-            name: profile.name,
-            engine: profile.engine,
-            state: 'disconnected',
-            expanded: false,
-            environment: profile.environment,
-            readOnly: profile.readOnly,
-            saved: true,
-            hasStoredPassword: profile.hasStoredPassword,
-            database: profile.database,
-            authentication: profile.authentication ?? 'password',
-          }));
+          .map(disconnectedProfile);
 
         return [...live, ...restored];
       });
@@ -1586,7 +1600,10 @@ export class WorkspaceStore {
       analysis.options.hasHeaders === options.hasHeaders &&
       analysis.options.delimiter === options.delimiter &&
       analysis.options.encoding === options.encoding &&
-      analysis.options.nullText === options.nullText
+      analysis.options.nullText === options.nullText &&
+      // Lo revisado es con un emparejamiento; importar con otro sería escribir sin ver.
+      JSON.stringify(analysis.options.mappings ?? null) ===
+        JSON.stringify(options.mappings ?? null)
     );
   }
 
@@ -1695,8 +1712,16 @@ export class WorkspaceStore {
    * La contraseña se pasa al gateway y no se guarda en ningún sitio: si el
    * usuario cierra y reabre, vuelve a pedirse. El almacén seguro llega en la
    * Fase 3.
+   *
+   * `onSaved` recibe el perfil que quedó guardado aunque después falle la
+   * conexión: quien corrige el dato y reintenta debe actualizar ese mismo
+   * perfil, no crear otro igual al lado.
    */
-  async connect(form: ConnectionForm, activate = true): Promise<boolean> {
+  async connect(
+    form: ConnectionForm,
+    activate = true,
+    onSaved?: (id: string) => void,
+  ): Promise<boolean> {
     let id = form.id ?? crypto.randomUUID();
 
     // Guardar el perfil antes de conectar hace que sobreviva aunque la conexión
@@ -1707,6 +1732,7 @@ export class WorkspaceStore {
 
       if (saved) {
         id = saved.id;
+        onSaved?.(id);
       }
     }
 
@@ -1937,6 +1963,14 @@ export class WorkspaceStore {
     return true;
   }
 
+  async registerConnection(form: ConnectionForm): Promise<SavedConnection | null> {
+    const saved = await this.persist(form, crypto.randomUUID());
+    if (saved) {
+      this._connectionStore.update((current) => [...current, disconnectedProfile(saved)]);
+    }
+    return saved;
+  }
+
   /**
    * Guarda los cambios de un perfil sin abrir sesión.
    *
@@ -2089,6 +2123,7 @@ export class WorkspaceStore {
         : {
             ok: false,
             message: this.serverText(result.error, result.errorMessage, 'workspace.testFailed'),
+            code: result.errorCode,
           };
     } catch (error) {
       return { ok: false, message: describeError(error, this._i18n) };
@@ -2827,6 +2862,22 @@ function asRejection(error: unknown): QueryRejected | null {
   }
 
   return null;
+}
+
+function disconnectedProfile(profile: SavedConnection): ConnectionSummary {
+  return {
+    id: profile.id,
+    name: profile.name,
+    engine: profile.engine,
+    state: 'disconnected',
+    expanded: false,
+    environment: profile.environment,
+    readOnly: profile.readOnly,
+    saved: true,
+    hasStoredPassword: profile.hasStoredPassword,
+    database: profile.database,
+    authentication: profile.authentication ?? 'password',
+  };
 }
 
 function describeVersion(engine: string, serverVersion: string): string {

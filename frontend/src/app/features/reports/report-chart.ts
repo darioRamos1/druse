@@ -176,18 +176,105 @@ export function isNumericColumn(column: ReportColumn): boolean {
   return NUMERIC.has(column.clrType);
 }
 
-/** Lo razonable para empezar: la primera columna que no es número y la primera que sí. */
+const DATES = new Set(['DateOnly', 'DateTime', 'DateTimeOffset']);
+
+export function isDateColumn(column: ReportColumn): boolean {
+  return DATES.has(column.clrType);
+}
+
+/**
+ * Lo que se quiere contar, para quien no sabe aún qué gráfico le hace falta.
+ *
+ * Cada propósito lleva a un tipo de visualización; la tabla queda fuera porque
+ * no resume nada y se elige directamente entre los tipos.
+ */
+export type ReportGoal = 'compare' | 'trend' | 'figure';
+
+export const REPORT_GOALS: readonly {
+  readonly goal: ReportGoal;
+  readonly visual: ReportVisualKind;
+}[] = [
+  { goal: 'compare', visual: 'Bar' },
+  { goal: 'trend', visual: 'Line' },
+  { goal: 'figure', visual: 'Indicator' },
+];
+
+export function goalOf(visual: ReportVisualKind): ReportGoal | null {
+  return REPORT_GOALS.find((entry) => entry.visual === visual)?.goal ?? null;
+}
+
+/**
+ * Las columnas que encajan como categoría en cada visualización, y el resto.
+ *
+ * Una línea cuenta una evolución, así que van primero las fechas; unas barras
+ * comparan grupos, así que van primero los textos. Los números quedan al final
+ * en los dos casos: agrupar por un importe rara vez es lo que se busca, pero
+ * no se prohíbe.
+ */
+export function categoryGroups(
+  visual: ReportVisualKind,
+  columns: readonly ReportColumn[],
+): { readonly suggested: readonly ReportColumn[]; readonly others: readonly ReportColumn[] } {
+  const fits =
+    visual === 'Line'
+      ? isDateColumn
+      : (column: ReportColumn) => !isNumericColumn(column) && !isDateColumn(column);
+  const suggested = columns.filter(fits);
+
+  return { suggested, others: columns.filter((column) => !fits(column)) };
+}
+
+/**
+ * La columna de texto que mejor agrupa: la de menos valores distintos, siempre
+ * que haya más de uno. Así en «usuario / rol» las barras agrupan por rol y no
+ * por usuario (una barra por persona no resume nada). Sin filas, o si ninguna
+ * tiene más de un valor, devuelve `null` y quien llama sigue con la primera
+ * columna que no es número, como antes.
+ */
+function bestTextCategory(
+  columns: readonly ReportColumn[],
+  rows: readonly (readonly ReportValue[])[],
+): string | null {
+  if (rows.length === 0) {
+    return null;
+  }
+
+  const grouping = columns
+    .map((column, ordinal) => ({ column, ordinal }))
+    .filter(({ column }) => !isNumericColumn(column) && !isDateColumn(column))
+    .map(({ column, ordinal }) => ({
+      name: column.name,
+      distinct: new Set(rows.map((row) => (row[ordinal] === null ? null : String(row[ordinal]))))
+        .size,
+    }))
+    .filter((entry) => entry.distinct > 1)
+    .sort((a, b) => a.distinct - b.distinct)[0];
+
+  return grouping?.name ?? null;
+}
+
+/**
+ * Lo razonable para empezar: la columna de texto que mejor agrupa (la primera si
+ * no hay filas con que medirlo) y la primera numérica. En una línea, la primera
+ * fecha, si la hay. Sin ninguna numérica no hay nada que sumar, así que se
+ * cuentan filas.
+ */
 export function defaultSettings(
   visual: ReportVisualKind,
   columns: readonly ReportColumn[],
+  rows: readonly (readonly ReportValue[])[] = [],
 ): ReportSettings {
   const numbers = columns.filter(isNumericColumn);
-  const category = columns.find((column) => !isNumericColumn(column))?.name ?? null;
+  const category =
+    (visual === 'Line' ? columns.find(isDateColumn)?.name : undefined) ??
+    (visual === 'Bar' ? bestTextCategory(columns, rows) : null) ??
+    columns.find((column) => !isNumericColumn(column))?.name ??
+    null;
 
   return {
     category: visual === 'Bar' || visual === 'Line' ? category : null,
     value: visual === 'Table' ? null : (numbers[0]?.name ?? null),
-    aggregate: 'Sum',
+    aggregate: numbers.length === 0 ? 'Count' : 'Sum',
     target: visual === 'Indicator' ? (numbers[1]?.name ?? null) : null,
     columns: [],
     sort: 'category',

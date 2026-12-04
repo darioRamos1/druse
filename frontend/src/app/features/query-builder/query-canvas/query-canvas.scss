@@ -60,9 +60,19 @@ input[type='search'] {
     stroke-dasharray: 5 4;
   }
 
+  // La unión que se edita o se señala: más gruesa, para seguirla entre las demás.
+  &.is-selected {
+    stroke-width: 3;
+  }
+
   &--ghost {
     stroke-dasharray: 4 4;
     opacity: 0.8;
+  }
+
+  // Unión que no sigue ninguna clave de la base: punteada, como en la leyenda.
+  &--query {
+    stroke-dasharray: 1 4;
   }
 }
 
@@ -78,11 +88,85 @@ input[type='search'] {
   font-size: 9.5px;
   font-weight: 600;
   letter-spacing: 0.04em;
-  pointer-events: none;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    outline: 2px solid var(--dr-focus-ring);
+    outline-offset: 2px;
+  }
 
   &.is-broken {
     border-color: var(--dr-danger-line);
     color: var(--dr-danger-text);
+  }
+
+  &.is-selected {
+    border-color: var(--dr-accent);
+    background: var(--dr-accent);
+    color: var(--dr-text-on-accent);
+  }
+
+  &--query:not(.is-selected) {
+    border-style: dashed;
+  }
+}
+
+.join-editor {
+  margin-top: 8px;
+  padding: 12px;
+  border: 1px solid var(--dr-accent-line);
+  border-radius: var(--dr-radius);
+  background: var(--dr-surface-panel);
+  color: var(--dr-text);
+
+  &__fields {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 10px;
+    margin: 10px 0;
+  }
+
+  label {
+    display: grid;
+    gap: 4px;
+    flex: 1 1 140px;
+    min-width: 0;
+  }
+
+  select {
+    width: 100%;
+    min-width: 0;
+  }
+
+  &__equality {
+    display: block;
+    margin: 6px 0 10px;
+    color: var(--dr-accent-bright);
+    font-family: var(--dr-font-mono);
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
+
+  &__target {
+    padding-bottom: 4px;
+    overflow-wrap: anywhere;
+  }
+
+  > button {
+    padding: 5px 10px;
+    margin-right: 8px;
+    border: 1px solid var(--dr-border-input);
+    border-radius: 6px;
+    background: var(--dr-surface-input);
+    color: var(--dr-text);
+    cursor: pointer;
+
+    &:disabled {
+      opacity: 0.5;
+      cursor: default;
+    }
   }
 }
 
@@ -202,6 +286,24 @@ input[type='search'] {
     text-decoration: underline dotted var(--dr-text-tertiary);
   }
 
+  &--editing {
+    outline: 1px solid var(--dr-accent);
+    outline-offset: -1px;
+    background: var(--dr-accent-tint);
+  }
+
+  // Las dos filas de la unión señalada desde su etiqueta.
+  &--related {
+    background: var(--dr-accent-tint);
+  }
+
+  // Donde caería el cable o la columna si se soltara ahora.
+  &--target {
+    outline: 2px solid var(--dr-accent);
+    outline-offset: -2px;
+    background: var(--dr-accent-tint-strong);
+  }
+
   &--linked .row__port {
     border-color: var(--dr-accent);
     background: var(--dr-accent);
@@ -243,6 +345,16 @@ input[type='search'] {
     border-radius: 50%;
     background: var(--dr-surface-panel);
     cursor: crosshair;
+
+    // El círculo se queda en 11 px para no ensanchar la fila, pero lo que
+    // recibe la pulsación mide 25 × 25: acertar en 11 px con un panel táctil o
+    // a 125 % de escala costaba varios intentos.
+    &::before {
+      content: '';
+      position: absolute;
+      inset: -7px;
+      border-radius: 50%;
+    }
 
     &:hover,
     &:focus-visible {
@@ -302,6 +414,11 @@ input[type='search'] {
       background: var(--dr-accent-tint);
       color: var(--dr-text);
       outline: none;
+    }
+
+    // El hover y el foco compartían fondo: el teclado necesita su propio anillo.
+    &:focus-visible {
+      box-shadow: inset 0 0 0 1px var(--dr-focus-ring);
     }
   }
 

@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
   computed,
   effect,
   inject,
@@ -52,7 +53,12 @@ import {
   ReportSettings,
   buildIndicator,
   buildSeries,
+  categoryGroups,
   defaultSettings,
+  goalOf,
+  isDateColumn,
+  REPORT_GOALS,
+  ReportGoal,
   isNumericColumn,
   parseSettings,
   repeatedInUse,
@@ -104,8 +110,12 @@ export class ReportWorkbench {
   readonly inspectorOpen = input(true);
   readonly columnLabel = input<(name: string) => string>((name) => name);
   readonly configure = output<void>();
+  /** Pide cerrar el inspector para ver el resultado; en estrecho lo tapa. */
+  readonly closeInspector = output<void>();
+  private readonly _host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   protected readonly visuals = VISUALS;
+  protected readonly goals = REPORT_GOALS;
   protected readonly aggregates = AGGREGATES;
   protected readonly palette = PALETTE;
   protected readonly maxCategoryColors = MAX_CATEGORY_COLORS;
@@ -166,6 +176,14 @@ export class ReportWorkbench {
   /** La próxima mirada por si llegó una actualización programada con esto abierto. */
   private _watch: ReturnType<typeof setTimeout> | null = null;
 
+  /**
+   * La zona en que se leen las horas: la de la programación si la hay, que es
+   * la que manda en «Próxima actualización», o la del equipo.
+   */
+  protected readonly timeZone = computed(
+    () => this.schedule()?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
+  );
+
   /** El último intento falló después del último resultado bueno. */
   protected readonly failedAfterData = computed(() => {
     const run = this.lastRun();
@@ -180,6 +198,16 @@ export class ReportWorkbench {
 
   protected readonly columns = computed(() => this.snapshot()?.columns ?? []);
   protected readonly numericColumns = computed(() => this.columns().filter(isNumericColumn));
+  /** Lo que cuenta el reporte que se edita; nulo en una tabla. */
+  protected readonly goal = computed(() => {
+    const draft = this.draft();
+
+    return draft ? goalOf(draft.visual) : null;
+  });
+  /** Las columnas que encajan como categoría en la visualización elegida. */
+  protected readonly categoryOptions = computed(() =>
+    categoryGroups(this.draft()?.visual ?? 'Bar', this.columns()),
+  );
 
   protected readonly saved = computed(
     () => this.reports().find((report) => report.id === this.draft()?.id) ?? null,
@@ -369,6 +397,14 @@ export class ReportWorkbench {
   }
 
   /** Cómo se cuenta un intento fallido: programado o a mano, con o sin datos anteriores. */
+  /** Lleva al aviso del fallo, que explica la causa fuente por fuente. */
+  protected showFailure(): void {
+    const banner = this._host.nativeElement.querySelector<HTMLElement>('#report-failure');
+
+    banner?.scrollIntoView({ block: 'nearest' });
+    banner?.focus({ preventScroll: true });
+  }
+
   protected failureKey(run: ReportRun): string {
     const prefix =
       run.origin === 'Scheduled' ? 'reports.data.scheduledFailed' : 'reports.data.failed';
@@ -606,7 +642,7 @@ export class ReportWorkbench {
       id: crypto.randomUUID(),
       name: this._i18n.t('reports.report.defaultName', { number: this.reports().length + 1 }),
       visual,
-      settings: defaultSettings(visual, this.columns()),
+      settings: defaultSettings(visual, this.columns(), this.snapshot()?.rows),
     };
     this._startingDraft = draft;
     this.draft.set(draft);
@@ -624,20 +660,57 @@ export class ReportWorkbench {
         return draft;
       }
 
-      const base = defaultSettings(visual, this.columns());
+      const base = defaultSettings(visual, this.columns(), this.snapshot()?.rows);
+      // Una categoría elegida a mano se respeta mientras la columna siga existiendo.
+      const keptCategory = this.columns().some((column) => column.name === draft.settings.category)
+        ? draft.settings.category
+        : null;
 
       return {
         ...draft,
         visual,
         settings: {
           ...base,
-          category: base.category === null ? null : (draft.settings.category ?? base.category),
+          category: base.category === null ? null : (keptCategory ?? base.category),
           value:
             base.value === null && visual === 'Table' ? null : (draft.settings.value ?? base.value),
           aggregate: draft.settings.aggregate,
         },
       };
     });
+  }
+
+  /**
+   * Empieza por lo que se quiere contar: elige la visualización y, para ver una
+   * evolución, lleva la categoría a una fecha si la que había no lo es.
+   */
+  protected chooseGoal(goal: ReportGoal): void {
+    const visual = this.goals.find((entry) => entry.goal === goal)?.visual;
+
+    if (!visual) {
+      return;
+    }
+
+    this.chooseVisual(visual);
+
+    // Sin una cifra numérica válida «Sumar» no dibuja nada: se cuentan filas.
+    // Con una cifra válida se respeta la agregación que ya hubiera elegido.
+    const value = this.draft()?.settings.value;
+    if (!value || !this.numericColumns().some((column) => column.name === value)) {
+      this.patch({ aggregate: 'Count' });
+    }
+
+    if (goal !== 'trend') {
+      return;
+    }
+
+    const columns = this.columns();
+    const current = columns.find((column) => column.name === this.draft()?.settings.category);
+    const date = columns.find(isDateColumn);
+
+    if (date && (!current || !isDateColumn(current))) {
+      this.patch({ category: date.name });
+    }
   }
 
   // --- Arrastrar columnas a los campos ---------------------------------------

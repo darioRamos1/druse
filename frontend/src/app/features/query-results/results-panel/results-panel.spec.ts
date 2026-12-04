@@ -147,6 +147,47 @@ describe('ResultsPanel', () => {
    * y el panel se la pregunta. Estas pruebas cubren esa unión, que es lo único
    * que el panel pone de su parte.
    */
+  describe('un error', () => {
+    function fail(code: string, line?: number): void {
+      fixture.componentRef.setInput('result', {
+        executionId: 'e1',
+        state: 'failed',
+        resultSets: [],
+        messages: [],
+        durationMs: 1,
+        error: { message: 'relation "usuarioz" does not exist', code, line },
+      });
+      fixture.componentRef.setInput('engine', 'postgresql');
+      fixture.detectChanges();
+    }
+
+    it('se explica sin asistente cuando el motor lo identifica', () => {
+      fail('42P01');
+      expect(element.querySelector('.empty__hint')?.textContent).toContain(
+        'La tabla o vista no existe',
+      );
+
+      fail('XX000');
+      expect(element.querySelector('.empty__hint')).toBeNull();
+    });
+
+    it('con línea conocida ofrece volver a ella en el editor', () => {
+      const reveal = vi.fn();
+      fixture.componentInstance.revealError.subscribe(reveal);
+      const button = () =>
+        [...element.querySelectorAll<HTMLButtonElement>('.empty__action')].find((item) =>
+          item.textContent?.includes('Ver en el editor'),
+        );
+
+      fail('42P01');
+      expect(button()).toBeUndefined();
+
+      fail('42P01', 2);
+      button()!.click();
+      expect(reveal).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe('copiar la selección', () => {
     const resultSet = {
       durationMs: 4,
@@ -231,12 +272,41 @@ describe('ResultsPanel', () => {
       fixture.componentInstance.openExportMenu();
       fixture.detectChanges();
       expect(element.querySelector('.export--copy [role="menu"]')).toBeNull();
-      expect(element.querySelector('.export__scope')?.textContent).toContain(
+      expect(element.querySelector('.export--query [role="menu"]')?.textContent).toContain(
         'Se volverá a ejecutar el SQL',
       );
       expect(exported).not.toHaveBeenCalled();
-      element.querySelector<HTMLButtonElement>('.export--query [role="menuitem"]')!.click();
+      [...element.querySelectorAll<HTMLButtonElement>('.export--query [role="menuitem"]')]
+        .find((item) => item.textContent?.includes('CSV'))!
+        .click();
       expect(exported).toHaveBeenCalledExactlyOnceWith('csv');
+    });
+
+    /**
+     * Con 2 filas cargadas y un filtro que deja 1, el menú dice qué saldría con
+     * cada alcance y cuál vuelve a leer la base, antes de elegir.
+     */
+    it('nombra los tres alcances y dice cuál vuelve a leer la base', () => {
+      fixture.componentInstance.openExportMenu();
+      fixture.detectChanges();
+      const scopes = [...element.querySelectorAll('.export__scope')].map(
+        (scope) => scope.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+      );
+
+      expect(scopes).toHaveLength(3);
+      expect(scopes[0]).toContain('Filas visibles');
+      expect(scopes[0]).toContain('Sin volver a la base');
+      expect(scopes[0]).toContain('2 filas, tal como se ven');
+      expect(scopes[1]).toContain('Selección');
+      expect(scopes[1]).toContain('No hay nada seleccionado');
+      expect(scopes[2]).toContain('Consulta completa');
+      expect(scopes[2]).toContain('Vuelve a leer la base');
+
+      const items = [
+        ...element.querySelectorAll<HTMLButtonElement>('.export--query [role="menuitem"]'),
+      ];
+      // Sin selección, su opción está pero no se puede pulsar.
+      expect(items.map((item) => item.disabled)).toEqual([false, true, false, false]);
     });
 
     it('las flechas recorren Exportar, Escape restaura foco y pulsar fuera lo cierra', () => {
@@ -249,8 +319,13 @@ describe('ResultsPanel', () => {
       );
       expect(document.activeElement).toBe(options[0]);
       options[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
-      expect(document.activeElement).toBe(options[1]);
-      options[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      const last = options[options.length - 1];
+      expect(document.activeElement).toBe(last);
+      // Las flechas se saltan la opción de selección, que está deshabilitada.
+      options[0].focus();
+      options[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+      expect(document.activeElement?.textContent).toContain('CSV');
+      last.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
       fixture.detectChanges();
       expect(document.activeElement).toBe(trigger);
       expect(element.querySelector('[role="menu"]')).toBeNull();

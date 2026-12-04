@@ -68,7 +68,7 @@ test('ampliar conserva SQL, filtros y tamaño; ejecutar recupera los resultados'
   );
   await expect(filter).toHaveValue('uno');
   await expect(
-    page.getByRole('button', { name: 'Ejecutar', exact: true }),
+    page.getByRole('button', { name: 'Ejecutar todo', exact: true }),
   ).toBeVisible();
   await info.attach('resultados-ampliados', {
     body: await page.screenshot({ path: info.outputPath('resultados-ampliados.png') }),

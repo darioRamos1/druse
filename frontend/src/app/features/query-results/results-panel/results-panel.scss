@@ -135,18 +135,53 @@
   &__menu--query {
     width: 320px;
   }
+  &__option:disabled {
+    color: var(--dr-text-dim);
+    cursor: default;
+
+    &:hover {
+      background: transparent;
+    }
+  }
+
+  // Cada alcance abre un bloque: su nombre, si relee la base y qué abarca.
   &__scope {
-    padding: 8px 9px 12px;
-    margin-bottom: 4px;
-    border-bottom: 1px solid var(--dr-border);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 8px;
+    padding: 8px 9px 4px;
     color: var(--dr-text-secondary);
     font-size: 12px;
     line-height: 1.5;
+
+    &:not(:first-child) {
+      margin-top: 4px;
+      border-top: 1px solid var(--dr-border);
+    }
   }
   &__scope strong {
-    display: block;
-    margin-bottom: 4px;
     color: var(--dr-text);
+  }
+  &__scope-hint {
+    flex-basis: 100%;
+    color: var(--dr-text-tertiary);
+  }
+
+  // «Sin volver a la base» o «Vuelve a leer la base», escrito y no solo en
+  // color: es la diferencia que decide cuántas filas trae el archivo.
+  &__badge {
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--dr-surface-active);
+    color: var(--dr-text-tertiary);
+    font-size: 10.5px;
+    white-space: nowrap;
+
+    &--reread {
+      background: var(--dr-warning-tint);
+      color: var(--dr-warning-strong);
+    }
   }
 }
 
@@ -413,7 +448,7 @@
       filter: brightness(1.1);
     }
     &:focus-visible {
-      outline: 2px solid var(--dr-accent);
+      outline: 2px solid var(--dr-focus-ring);
       outline-offset: 3px;
     }
   }
@@ -497,6 +532,16 @@
   border-radius: 4px;
   background: var(--dr-danger-tint);
   color: var(--dr-danger-text);
+}
+
+// La explicación sin IA: un párrafo que se lee, no otro aviso en rojo.
+.empty__hint {
+  max-width: 560px;
+  margin: 2px 0 0;
+  color: var(--dr-text-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: center;
 }
 
 .empty__action {

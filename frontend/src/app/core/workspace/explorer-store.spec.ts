@@ -243,6 +243,17 @@ describe('ExplorerStore', () => {
     expect(gateway.llamadas).toEqual([]);
   });
 
+  it('en un archivo la base de la sesión es su ruta y el árbol la llama main', async () => {
+    // Así anuncia SQLite su sesión: la base del perfil es el archivo.
+    connections.update(() => [{ ...conexion(), database: 'C:/datos/ventas.db' }]);
+
+    await explorer.primeSchemaIndexAsync('c1', 'C:/datos/ventas.db');
+
+    const index = explorer.buildSchemaIndex('c1', 'C:/datos/ventas.db');
+    expect(index.relations.map((relation) => relation.qualified)).toEqual(['public.clientes']);
+    expect(explorer.searchableRelations().map((node) => node.label)).toEqual(['clientes']);
+  });
+
   it('sin nodo de esa base no se da por precalentada', async () => {
     await explorer.primeSchemaIndexAsync('c1', 'la_que_no_existe');
 

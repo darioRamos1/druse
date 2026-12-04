@@ -63,6 +63,22 @@ kbd {
   padding: 7px;
 }
 
+.group {
+  & + & {
+    margin-top: 6px;
+  }
+
+  &__title {
+    margin: 0;
+    padding: 6px 9px 4px;
+    color: var(--dr-text-faint);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+}
+
 .result {
   display: flex;
   align-items: center;
@@ -129,6 +145,27 @@ kbd {
       white-space: normal;
       overflow-wrap: anywhere;
     }
+  }
+
+  &__name {
+    display: flex;
+    align-items: baseline;
+    min-width: 0;
+  }
+
+  &__qualifier {
+    flex: none;
+    max-width: 55%;
+    overflow: hidden;
+    margin-left: 6px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    padding: 1px 6px;
+    border: 1px solid var(--dr-border-subtle);
+    border-radius: 4px;
+    color: var(--dr-text-muted);
+    font-size: 11px;
+    font-weight: 500;
   }
 
   &__kind {

@@ -352,4 +352,28 @@ describe('BackupDialog', () => {
     expect(gateway.deleted).toEqual(['perfil-1']);
     expect(element.querySelector('.profiles')).toBeNull();
   });
+  it('la revisión reúne de dónde sale, a dónde va y qué pasa, y el botón cuenta las tablas', () => {
+    fixture.componentRef.setInput('connectionName', 'Pruebas');
+    const { layout, compress, overwrite } = output();
+    (
+      fixture.componentInstance as unknown as { destination: WritableSignal<string> }
+    ).destination.set('C:/respaldos/tienda');
+    layout.set('FolderByKind');
+    compress.set(false);
+    overwrite.set(true);
+
+    [...element.querySelectorAll<HTMLButtonElement>('.steps button')]
+      .find((button) => button.textContent?.includes('4. Revisar destino'))!
+      .click();
+    fixture.detectChanges();
+
+    const resumen = element.querySelector('app-operation-summary')!;
+    expect(resumen.textContent).toContain('Pruebas › druse_test › tienda · 2 tablas');
+    expect(resumen.textContent).toContain('C:/respaldos/tienda');
+    expect(resumen.textContent).toContain('Sustituye el respaldo anterior de esa carpeta');
+    expect(resumen.querySelector('.recap--danger')).not.toBeNull();
+    expect(
+      [...element.querySelectorAll<HTMLButtonElement>('.foot button')].at(-1)!.textContent!.trim(),
+    ).toBe('Respaldar 2 tablas');
+  });
 });

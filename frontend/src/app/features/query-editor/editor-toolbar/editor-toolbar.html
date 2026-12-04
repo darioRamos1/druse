@@ -1,27 +1,47 @@
+<!--
+  Cada botón dice qué parte manda: «todo» y cuántas instrucciones son, o la
+  instrucción del cursor y su número, o la selección. Con varias consultas en la
+  pestaña, «Ejecutar» y «Ejecutar actual» se confundían hasta ver el resultado.
+-->
 <button
   type="button"
   class="run"
   [disabled]="running() || !canExecute()"
   [attr.title]="
     canExecute()
-      ? ('toolbar.runTitle' | t: { shortcut: shortcut('Ctrl+Enter') })
+      ? ('toolbar.runTitle'
+        | t: { count: statementCount(), target: target(), shortcut: shortcut('Ctrl+Enter') })
       : ('toolbar.runNeedsConnection' | t)
   "
   (click)="execute.emit()"
 >
   <app-icon name="play" [size]="11" />
   <span class="run__label">{{ 'toolbar.run' | t }}</span>
+  @if (statementCount() > 1) {
+    <span class="count" aria-hidden="true">{{ statementCount() }}</span>
+  }
 </button>
 
 <button
   type="button"
   class="btn current"
+  [class.current--selection]="hasSelection()"
   [disabled]="running() || !canExecute()"
   [attr.title]="
     (hasSelection() ? 'toolbar.runSelectionTitle' : 'toolbar.runCurrentTitle')
-      | t: { shortcut: shortcut('Ctrl+Shift+Enter') }
+      | t
+        : {
+            current: currentStatement(),
+            count: statementCount(),
+            target: target(),
+            shortcut: shortcut('Ctrl+Shift+Enter'),
+          }
   "
-  [attr.aria-label]="(hasSelection() ? 'toolbar.runSelection' : 'toolbar.runCurrentLabel') | t"
+  [attr.aria-label]="
+    hasSelection()
+      ? ('toolbar.runSelection' | t)
+      : ('toolbar.runCurrentLabel' | t: { current: currentStatement(), count: statementCount() })
+  "
   (click)="executeSelection.emit()"
 >
   <app-icon name="play-outline" [size]="11" />
@@ -31,6 +51,9 @@
   <span class="compact-label" aria-hidden="true">{{
     (hasSelection() ? 'toolbar.selectionShort' : 'toolbar.currentShort') | t
   }}</span>
+  @if (!hasSelection() && statementCount() > 1 && currentStatement() > 0) {
+    <span class="count" aria-hidden="true">{{ currentStatement() }}/{{ statementCount() }}</span>
+  }
 </button>
 
 @if (running()) {
@@ -45,6 +68,109 @@
     <span>{{ (canceling() ? 'toolbar.canceling' : 'common.cancel') | t }}</span>
   </button>
 }
+
+<!--
+  Contra qué se ejecuta esta pestaña: conexión y base, y cómo se cambian.
+
+  Va pegado a los botones de ejecutar y no al otro extremo de la barra: el
+  destino se lee en el mismo vistazo que el alcance, antes de pulsar.
+
+  Las dos cosas viven en el mismo sitio porque son la misma pregunta —«¿dónde
+  cae esto?»— y porque la respuesta hay que verla sin abrir nada: el chip lo
+  dice siempre.
+-->
+<div class="context">
+  <button
+    type="button"
+    class="chip"
+    [class.chip--warn]="connection()?.environment === 'production'"
+    [disabled]="databases().length === 0 && connections().length === 0"
+    [attr.aria-expanded]="choosingDatabase()"
+    [attr.title]="
+      databases().length > 0 || connections().length > 0
+        ? ('toolbar.context.title'
+          | t
+            : {
+                connection: connection()?.name
+                  ? ('toolbar.context.named' | t: { name: connection()!.name })
+                  : '',
+                context: context(),
+              })
+        : ('toolbar.context.connectFirst' | t)
+    "
+    (click)="toggleDatabases()"
+  >
+    <span class="chip__dot" aria-hidden="true"></span>
+    @if (connection(); as active) {
+      <span class="chip__name">{{ active.name }}</span>
+      <span class="chip__sep" aria-hidden="true">·</span>
+    }
+    <span class="chip__mono">{{ context() }}</span>
+    <span class="chip__short">{{ contextDatabase() }}</span>
+    @if (connection()?.environment === 'production') {
+      <span class="tag tag--production">{{ 'toolbar.production' | t }}</span>
+    }
+    <app-icon name="chevron-down" [size]="9" />
+  </button>
+
+  @if (choosingDatabase()) {
+    <div class="context__menu" (keydown.escape)="choosingDatabase.set(false)">
+      @if (connections().length > 0) {
+        <p class="context__title">{{ 'toolbar.connection' | t }}</p>
+        <ul role="listbox">
+          @for (option of connections(); track option.id) {
+            <li>
+              <button
+                type="button"
+                class="context__option"
+                role="option"
+                [attr.aria-selected]="option.id === connectionId()"
+                [class.is-selected]="option.id === connectionId()"
+                (click)="chooseConnection(option.id)"
+              >
+                <span class="context__label">{{ option.name }}</span>
+                <span class="context__tags">
+                  @if (option.environment !== 'other') {
+                    <span class="tag" [class]="'tag--' + option.environment">
+                      {{ 'connection.environment.' + option.environment | t }}
+                    </span>
+                  }
+                  @if (option.readOnly) {
+                    <span class="tag">{{ 'toolbar.readOnly' | t }}</span>
+                  }
+                  <!-- Se dice antes de pulsar: elegirla abre la sesión. -->
+                  @if (!option.open) {
+                    <span class="tag">{{ 'toolbar.notOpen' | t }}</span>
+                  }
+                </span>
+              </button>
+            </li>
+          }
+        </ul>
+      }
+
+      @if (databases().length > 0) {
+        <p class="context__title">{{ 'toolbar.database' | t }}</p>
+        <ul role="listbox">
+          @for (name of databases(); track name) {
+            <li>
+              <button
+                type="button"
+                class="context__option"
+                role="option"
+                [attr.aria-selected]="name === database()"
+                [class.is-selected]="name === database()"
+                (click)="chooseDatabase(name)"
+              >
+                <span class="context__label">{{ name }}</span>
+              </button>
+            </li>
+          }
+        </ul>
+      }
+    </div>
+  }
+</div>
 
 <span class="divider" aria-hidden="true"></span>
 
@@ -183,6 +309,8 @@
   <span class="tx" [attr.title]="transactionHint()">
     <span class="tx__dot" aria-hidden="true"></span>
     <span class="label">{{ 'toolbar.transactionOpenIn' | t }}</span>
+    <!-- Estrecha, el punto y la conexión solos no dicen que hay algo sin confirmar. -->
+    <span class="compact-label" aria-hidden="true">{{ 'toolbar.transactionShort' | t }}</span>
     <strong>{{ transactionScope() }}</strong>
   </span>
 
@@ -221,106 +349,6 @@
 }
 
 <span class="spacer"></span>
-
-<!--
-  Contra qué se ejecuta esta pestaña: conexión y base, y cómo se cambian.
-
-  Las dos cosas viven en el mismo sitio porque son la misma pregunta —«¿dónde
-  cae esto?»— y porque la respuesta hay que verla sin abrir nada: el chip lo
-  dice siempre.
--->
-<div class="context">
-  <button
-    type="button"
-    class="chip"
-    [class.chip--warn]="connection()?.environment === 'production'"
-    [disabled]="databases().length === 0 && connections().length === 0"
-    [attr.aria-expanded]="choosingDatabase()"
-    [attr.title]="
-      databases().length > 0 || connections().length > 0
-        ? ('toolbar.context.title'
-          | t
-            : {
-                connection: connection()?.name
-                  ? ('toolbar.context.named' | t: { name: connection()!.name })
-                  : '',
-                context: context(),
-              })
-        : ('toolbar.context.connectFirst' | t)
-    "
-    (click)="toggleDatabases()"
-  >
-    <span class="chip__dot" aria-hidden="true"></span>
-    @if (connection(); as active) {
-      <span class="chip__name">{{ active.name }}</span>
-      <span class="chip__sep" aria-hidden="true">·</span>
-    }
-    <span class="chip__mono">{{ context() }}</span>
-    <span class="chip__short">{{ database() ?? contextDatabase() }}</span>
-    @if (connection()?.environment === 'production') {
-      <span class="tag tag--production">{{ 'toolbar.production' | t }}</span>
-    }
-    <app-icon name="chevron-down" [size]="9" />
-  </button>
-
-  @if (choosingDatabase()) {
-    <div class="context__menu" (keydown.escape)="choosingDatabase.set(false)">
-      @if (connections().length > 0) {
-        <p class="context__title">{{ 'toolbar.connection' | t }}</p>
-        <ul role="listbox">
-          @for (option of connections(); track option.id) {
-            <li>
-              <button
-                type="button"
-                class="context__option"
-                role="option"
-                [attr.aria-selected]="option.id === connectionId()"
-                [class.is-selected]="option.id === connectionId()"
-                (click)="chooseConnection(option.id)"
-              >
-                <span class="context__label">{{ option.name }}</span>
-                <span class="context__tags">
-                  @if (option.environment !== 'other') {
-                    <span class="tag" [class]="'tag--' + option.environment">
-                      {{ 'connection.environment.' + option.environment | t }}
-                    </span>
-                  }
-                  @if (option.readOnly) {
-                    <span class="tag">{{ 'toolbar.readOnly' | t }}</span>
-                  }
-                  <!-- Se dice antes de pulsar: elegirla abre la sesión. -->
-                  @if (!option.open) {
-                    <span class="tag">{{ 'toolbar.notOpen' | t }}</span>
-                  }
-                </span>
-              </button>
-            </li>
-          }
-        </ul>
-      }
-
-      @if (databases().length > 0) {
-        <p class="context__title">{{ 'toolbar.database' | t }}</p>
-        <ul role="listbox">
-          @for (name of databases(); track name) {
-            <li>
-              <button
-                type="button"
-                class="context__option"
-                role="option"
-                [attr.aria-selected]="name === database()"
-                [class.is-selected]="name === database()"
-                (click)="chooseDatabase(name)"
-              >
-                <span class="context__label">{{ name }}</span>
-              </button>
-            </li>
-          }
-        </ul>
-      }
-    </div>
-  }
-</div>
 
 <div class="limits">
   <button

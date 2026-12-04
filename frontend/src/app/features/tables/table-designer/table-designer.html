@@ -529,8 +529,12 @@
       }
 
       @if (statements().length > 0) {
-        <h3 class="section">{{ 'designer.willRun' | t }}</h3>
-        <pre class="sql">{{ statements().join('\n') }}</pre>
+        <section class="will-run">
+          <h3 class="section">{{ 'designer.willRun' | t }}</h3>
+          <!-- Lo mismo que dice el pie, encima del SQL que lo hace. -->
+          <p class="will-run__summary">{{ changeSummary().join(' · ') }}</p>
+          <pre class="sql">{{ statements().join('\n') }}</pre>
+        </section>
       }
     }
   </div>
@@ -545,6 +549,12 @@
       <button type="button" class="btn" [disabled]="busy() || loading()" (click)="preview()">
         {{ (busy() ? 'designer.busy' : 'designer.preview') | t }}
       </button>
+      <!-- Qué se va a revisar, al lado del botón que lo enseña. -->
+      <p class="foot__summary" aria-live="polite">
+        {{
+          changeSummary().length > 0 ? changeSummary().join(' · ') : ('designer.summary.none' | t)
+        }}
+      </p>
       <span class="foot__spacer"></span>
       <button type="button" class="btn" (click)="close()">{{ 'common.cancel' | t }}</button>
       <!-- Aplicar solo se habilita después de ver el SQL: es la regla que impide

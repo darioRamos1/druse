@@ -1,7 +1,10 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   inject,
   input,
@@ -24,6 +27,7 @@ import {
   EditorBackground,
   DEFAULT_APPEARANCE,
   DEFAULT_BACKGROUND,
+  DEFAULT_GRID,
   EDITOR_FONT_SIZES,
   GRID_FONT_SIZES,
   GridAppearance,
@@ -44,6 +48,7 @@ import { DialogBackdrop } from '../../../shared/a11y/dialog-backdrop';
 import { PrivacyNotice } from '../../../shared/privacy/privacy-notice';
 import { formatDate } from '../../../core/i18n/locale-format';
 import { RELEASE_NOTES } from '../../../core/whats-new/release-notes';
+import { fold } from '../../../shared/util/text-match';
 
 /**
  * Colores de acento propuestos.
@@ -199,6 +204,190 @@ function resolveToken(token: string): string {
   }
 }
 
+/**
+ * Un ajuste que se puede encontrar escribiendo.
+ *
+ * El título es el de la pantalla, para que lo que se lee en la lista sea lo
+ * mismo que se verá al llegar; las palabras clave son aparte porque la gente
+ * busca por lo que quiere hacer («letra», «zoom», «logs») y no por el nombre
+ * que le dio quien escribió la interfaz.
+ */
+interface SettingsEntry {
+  readonly id: string;
+  /** La pestaña donde vive; `null` si está fuera de las pestañas (el pie). */
+  readonly section: SettingsSection | null;
+  readonly title: string;
+  readonly keywords: string;
+  /** El elemento al que se lleva al elegirlo. */
+  readonly target: string;
+}
+
+/** Un resultado ya listo para pintar. */
+interface SettingsMatch {
+  readonly entry: SettingsEntry;
+  readonly title: string;
+  readonly where: string;
+}
+
+/**
+ * El índice, en el orden en que desempatan las coincidencias: con el mismo
+ * peso sale antes el ajuste más usado (el tamaño de letra antes que el tipo).
+ */
+const SETTINGS_INDEX: readonly SettingsEntry[] = [
+  {
+    id: 'language',
+    section: 'appearance',
+    title: 'settings.language.title',
+    keywords: 'settings.search.keywords.language',
+    target: 'settings-item-language',
+  },
+  {
+    id: 'theme',
+    section: 'appearance',
+    title: 'settings.theme.title',
+    keywords: 'settings.search.keywords.theme',
+    target: 'settings-item-theme',
+  },
+  {
+    id: 'scale',
+    section: 'appearance',
+    title: 'settings.search.title.scale',
+    keywords: 'settings.search.keywords.scale',
+    target: 'settings-item-scale',
+  },
+  {
+    id: 'accent',
+    section: 'appearance',
+    title: 'settings.accent.title',
+    keywords: 'settings.search.keywords.accent',
+    target: 'settings-item-accent',
+  },
+  {
+    id: 'tint',
+    section: 'appearance',
+    title: 'settings.tint.title',
+    keywords: 'settings.search.keywords.tint',
+    target: 'settings-item-tint',
+  },
+  {
+    id: 'editorFont',
+    section: 'editor',
+    title: 'settings.font.title',
+    keywords: 'settings.search.keywords.editorFont',
+    target: 'settings-item-editor-font',
+  },
+  {
+    id: 'editorBackground',
+    section: 'editor',
+    title: 'settings.background.title',
+    keywords: 'settings.search.keywords.editorBackground',
+    target: 'settings-item-editor-background',
+  },
+  {
+    id: 'gridFontSize',
+    section: 'results',
+    title: 'settings.grid.title',
+    keywords: 'settings.search.keywords.gridFontSize',
+    target: 'settings-item-grid-font-size',
+  },
+  {
+    id: 'gridFont',
+    section: 'results',
+    title: 'settings.grid.fontGroup',
+    keywords: 'settings.search.keywords.gridFont',
+    target: 'settings-item-grid-font',
+  },
+  {
+    id: 'gridZebra',
+    section: 'results',
+    title: 'settings.grid.zebra',
+    keywords: 'settings.search.keywords.gridZebra',
+    target: 'settings-item-grid-zebra',
+  },
+  {
+    id: 'gridColors',
+    section: 'results',
+    title: 'settings.grid.colors.title',
+    keywords: 'settings.search.keywords.gridColors',
+    target: 'settings-item-grid-colors',
+  },
+  {
+    id: 'gridBackground',
+    section: 'results',
+    title: 'settings.grid.background.title',
+    keywords: 'settings.search.keywords.gridBackground',
+    target: 'settings-item-grid-background',
+  },
+  {
+    id: 'privacy',
+    section: 'privacy',
+    title: 'settings.section.privacy',
+    keywords: 'settings.search.keywords.privacy',
+    target: 'settings-item-privacy',
+  },
+  {
+    id: 'whatsNew',
+    section: 'whatsNew',
+    title: 'settings.section.whatsNew',
+    keywords: 'settings.search.keywords.whatsNew',
+    target: 'settings-item-whats-new',
+  },
+  {
+    id: 'updates',
+    section: 'about',
+    title: 'settings.about.check',
+    keywords: 'settings.search.keywords.updates',
+    target: 'settings-item-updates',
+  },
+  {
+    id: 'diagnostics',
+    section: 'about',
+    title: 'settings.diagnostics.save',
+    keywords: 'settings.search.keywords.diagnostics',
+    target: 'settings-item-diagnostics',
+  },
+  {
+    id: 'license',
+    section: 'about',
+    title: 'settings.license.title',
+    keywords: 'settings.search.keywords.license',
+    target: 'settings-item-license',
+  },
+  {
+    id: 'resetAppearance',
+    section: null,
+    title: 'settings.resetAppearance',
+    keywords: 'settings.search.keywords.resetAppearance',
+    target: 'settings-item-reset-appearance',
+  },
+];
+
+/**
+ * Palabras que no distinguen un ajuste de otro.
+ *
+ * Sin quitarlas, «letra de resultados» exigiría que «de» apareciera en los
+ * textos, y eso depende de cómo esté redactado cada título en cada idioma.
+ */
+const STOP_WORDS = new Set([
+  'de', 'del', 'la', 'las', 'el', 'los', 'un', 'una', 'y', 'en', 'para', 'con',
+  'the', 'of', 'a', 'an', 'to', 'for', 'and', 'in', 'my',
+]);
+
+/** Lo escrito en palabras útiles; si todas son vacías, se respetan tal cual. */
+function searchWords(raw: string): string[] {
+  const all = fold(raw).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const useful = all.filter((word) => !STOP_WORDS.has(word));
+
+  return useful.length ? useful : all;
+}
+
+/** Lo que cuesta al foco encontrar el primer control de un bloque. */
+const FOCUSABLE =
+  'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
+
+/** Cuánto dura el realce del ajuste al que se llega, en ms. */
+const FOUND_MS = 1800;
+
 export type SettingsSection =
   'appearance' | 'editor' | 'results' | 'privacy' | 'whatsNew' | 'about';
 
@@ -224,6 +413,164 @@ export class SettingsDialog {
     { id: 'about', label: 'settings.section.about' },
   ];
   private readonly body = viewChild<ElementRef<HTMLElement>>('body');
+  private readonly _host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly _injector = inject(Injector);
+  private _foundTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /** Lo escrito en el buscador de ajustes. */
+  protected readonly query = signal('');
+  protected readonly searching = computed(() => this.query().trim().length > 0);
+
+  /**
+   * Los ajustes que casan con la búsqueda, el que mejor casa primero.
+   *
+   * Hacen falta todas las palabras. Una palabra en el título pesa más que una
+   * en la sección o en las palabras clave: así «letra de resultados» pone el
+   * tamaño de letra por delante de, por ejemplo, los colores de los resultados.
+   * Lee `locale()` para recalcular si se cambia de idioma con la lista abierta.
+   */
+  protected readonly results = computed<readonly SettingsMatch[]>(() => {
+    this.locale();
+    const words = searchWords(this.query());
+
+    if (!words.length) return [];
+
+    const found: { match: SettingsMatch; score: number }[] = [];
+
+    for (const entry of SETTINGS_INDEX) {
+      const title = this._i18n.t(entry.title);
+      const where = this._i18n.t(
+        entry.section ? this.sections.find((item) => item.id === entry.section)!.label : 'settings.title',
+      );
+      const foldedTitle = fold(title);
+      const rest = fold(`${where} ${this._i18n.t(entry.keywords)}`);
+      let score = 0;
+
+      for (const word of words) {
+        if (foldedTitle.includes(word)) score += 3;
+        else if (rest.includes(word)) score += 1;
+        else {
+          score = -1;
+          break;
+        }
+      }
+
+      if (score > 0) found.push({ match: { entry, title, where }, score });
+    }
+
+    // `sort` es estable: con el mismo peso manda el orden del índice.
+    return found.sort((a, b) => b.score - a.score).map((item) => item.match);
+  });
+
+  protected onSearchInput(value: string): void {
+    this.query.set(value);
+  }
+
+  /**
+   * Escape con texto vacía la búsqueda en vez de cerrar el diálogo.
+   *
+   * El diálogo cierra con `document:keydown.escape`; el evento llega ahí
+   * burbujeando desde el campo, así que se corta aquí. Con el campo vacío no se
+   * toca: Escape vuelve a cerrar, que es lo que se espera.
+   */
+  protected onSearchEscape(event: Event, input: HTMLInputElement): void {
+    if (!this.searching()) return;
+
+    event.stopPropagation();
+    event.preventDefault();
+    this.query.set('');
+    input.value = '';
+    input.focus();
+  }
+
+  protected onSearchKeydown(event: KeyboardEvent, input: HTMLInputElement): void {
+    if (event.key === 'ArrowDown' && this.searching()) {
+      const first = this._host.nativeElement.querySelector<HTMLButtonElement>('.search-result');
+
+      if (first) {
+        event.preventDefault();
+        first.focus();
+      }
+    } else if (event.key === 'Enter' && this.searching()) {
+      const first = this.results()[0];
+
+      if (first) {
+        event.preventDefault();
+        this.openResult(first.entry, input);
+      }
+    }
+  }
+
+  /** Flechas entre resultados; subir desde el primero devuelve al campo. */
+  protected onResultKeydown(event: KeyboardEvent, input: HTMLInputElement): void {
+    const buttons = Array.from(
+      this._host.nativeElement.querySelectorAll<HTMLButtonElement>('.search-result'),
+    );
+    const at = buttons.indexOf(event.target as HTMLButtonElement);
+
+    if (at < 0) return;
+
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      buttons[Math.min(at + 1, buttons.length - 1)].focus();
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      (at === 0 ? input : buttons[at - 1]).focus();
+    } else if (event.key === 'Escape') {
+      event.stopPropagation();
+      event.preventDefault();
+      this.query.set('');
+      input.value = '';
+      input.focus();
+    }
+  }
+
+  /**
+   * Lleva al ajuste elegido: vacía la búsqueda, abre su pestaña, lo desplaza a
+   * la vista, lo realza un momento y deja el foco en su primer control.
+   *
+   * Se espera al siguiente pintado porque el panel destino sigue oculto hasta
+   * que Angular lo muestra, y un elemento oculto no admite foco ni scroll.
+   */
+  protected openResult(entry: SettingsEntry, input?: HTMLInputElement): void {
+    this.query.set('');
+    if (input) input.value = '';
+    if (entry.section) this.selectSection(entry.section);
+
+    afterNextRender(
+      () => {
+        const target = this._host.nativeElement.querySelector<HTMLElement>(`#${entry.target}`);
+
+        if (!target) return;
+
+        target.scrollIntoView?.({ block: 'center' });
+        this._highlight(target);
+
+        const control = target.matches(FOCUSABLE)
+          ? target
+          : target.querySelector<HTMLElement>(FOCUSABLE);
+
+        if (control) {
+          control.focus();
+        } else {
+          // Un bloque solo de texto (privacidad, novedades) no tiene controles.
+          target.tabIndex = -1;
+          target.focus();
+        }
+      },
+      { injector: this._injector },
+    );
+  }
+
+  private _highlight(target: HTMLElement): void {
+    this._host.nativeElement.querySelector('.is-found')?.classList.remove('is-found');
+    if (this._foundTimer) clearTimeout(this._foundTimer);
+    // Quitar y volver a poner la clase en el mismo ciclo no reinicia la animación.
+    void target.offsetWidth;
+    target.classList.add('is-found');
+    this._foundTimer = setTimeout(() => target.classList.remove('is-found'), FOUND_MS);
+  }
+
 
   protected selectSection(section: SettingsSection): void {
     this.section.set(section);
@@ -306,6 +653,9 @@ export class SettingsDialog {
   }
 
   constructor() {
+    inject(DestroyRef).onDestroy(() => {
+      if (this._foundTimer) clearTimeout(this._foundTimer);
+    });
     void this.updates.initialize();
     void this._i18n.options().then((options) => this.locales.set(options));
   }
@@ -448,6 +798,15 @@ export class SettingsDialog {
   /** `null` devuelve ese color al del tema. */
   protected setGridColor(key: GridColorKey, value: string | null): void {
     this.setGrid({ colors: { ...this.grid().colors, [key]: value } });
+  }
+
+  protected readonly gridSizeIsDefault = computed(
+    () => this.grid().fontSize === DEFAULT_GRID.fontSize,
+  );
+
+  /** Solo la letra: `resetGrid` borraría también el fondo y los colores. */
+  protected resetGridSize(): void {
+    this.setGrid({ fontSize: DEFAULT_GRID.fontSize });
   }
 
   protected resetGrid(): void {

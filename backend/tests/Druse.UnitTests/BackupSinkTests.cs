@@ -69,6 +69,29 @@ public sealed class BackupSinkTests : IDisposable
         Assert.Contains("AVISO: las tablas se leyeron una tras otra", text, StringComparison.Ordinal);
     }
 
+    /// <summary>Lo que se escribe como comentarios es lo que se vuelve a leer.</summary>
+    [Fact]
+    public async Task ElManifiestoDeUnArchivoSuelto_VuelveIgualAlLeerlo()
+    {
+        var file = At("ida-y-vuelta.sql");
+
+        await using (var sink = new SingleFileBackupSink(file))
+        {
+            await sink.WriteAsync(BackupEntryKind.Structure, "pedidos", "CREATE TABLE pedidos ();", default);
+            await sink.CompleteAsync(Manifest(), default);
+        }
+
+        using var archive = new BackupArchiveFactory().Open(file);
+        var read = await archive.ReadManifestAsync(default);
+
+        Assert.NotNull(read);
+        Assert.Equal(2, read.Tables);
+        Assert.Equal(1, read.TablesWithData);
+        Assert.Equal(41, read.Rows);
+        Assert.Equal("srv-prod", read.Server);
+        Assert.Equal("ventas", read.Database);
+    }
+
     /// <summary>
     /// Un respaldo a medias con aspecto de completo es más peligroso que no tener
     /// ninguno, así que el archivo se borra.

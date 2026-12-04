@@ -272,6 +272,31 @@ describe('TableDesigner', () => {
     expect(button('Aplicar cambios').disabled).toBe(false);
   });
 
+  it('resume junto a «Ver SQL» lo que va a cambiar, y lo repite sobre el SQL', async () => {
+    await open(table);
+
+    const resumen = () =>
+      (fixture.nativeElement.querySelector('.foot__summary') as HTMLElement).textContent!.trim();
+    expect(resumen()).toBe('Sin cambios todavía');
+
+    const inputs = [...fixture.nativeElement.querySelectorAll('.columns__row .field__input')];
+    const tipoDeTotal = inputs[4] as HTMLInputElement;
+    tipoDeTotal.value = 'DECIMAL(14,2)';
+    tipoDeTotal.dispatchEvent(new Event('input'));
+    (fixture.nativeElement.querySelectorAll('.columns__remove')[2] as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    // La primera letra va en mayúscula; el resto son trozos de la misma frase.
+    expect(resumen()).toBe('1 columna cambia de tipo o valor · se borra 1 columna');
+
+    button('Ver SQL').click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const sobreElSql = fixture.nativeElement.querySelector('.will-run__summary') as HTMLElement;
+    expect(sobreElSql.textContent!.trim()).toBe(resumen());
+  });
+
   it('renombrar la tabla viaja como tal', async () => {
     await open(table);
 

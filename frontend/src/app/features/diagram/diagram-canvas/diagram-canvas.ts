@@ -126,6 +126,16 @@ export class DiagramCanvas {
 
   /** Ver los datos de una tabla, que es el otro «y esto qué tiene dentro». */
   readonly openData = output<DatabaseObject>();
+  /**
+   * Componer una consulta con la tabla marcada y las que tienen clave con ella.
+   *
+   * Solo cuentan las claves declaradas: una sugerencia es una suposición, y el
+   * compositor une por claves de verdad.
+   */
+  readonly composeQuery = output<{
+    readonly table: DatabaseObject;
+    readonly related: readonly DatabaseObject[];
+  }>();
 
   /** Un archivo listo para guardar, con el nombre que debería llevar. */
   readonly exported = output<{ name: string; blob: Blob }>();
@@ -324,6 +334,37 @@ export class DiagramCanvas {
 
   protected open(box: PaintedBox): void {
     this.openTable.emit(box.table);
+  }
+
+  /** La tabla marcada y sus vecinas por clave declarada, en el orden del lienzo. */
+  protected readonly composeTables = computed(() => {
+    const selected = this.selected();
+
+    if (selected === null) {
+      return null;
+    }
+
+    const declared = this._layout().links.filter((link) => link.kind === 'declared');
+    const near = neighbours(declared, selected) ?? new Set<string>();
+    const boxes = this._layout().boxes;
+    const table = boxes.find((box) => box.key === selected)?.table;
+
+    return table
+      ? {
+          table,
+          related: boxes
+            .filter((box) => box.key !== selected && near.has(box.key))
+            .map((box) => box.table),
+        }
+      : null;
+  });
+
+  protected compose(): void {
+    const tables = this.composeTables();
+
+    if (tables) {
+      this.composeQuery.emit(tables);
+    }
   }
 
   protected bring(): void {

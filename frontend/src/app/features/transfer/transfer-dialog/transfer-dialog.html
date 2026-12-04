@@ -170,7 +170,7 @@
     <!-- ---------------------------------------------------------------- -->
     @if (step() === 'columns') {
       <p class="route">
-        <code>{{ sourceName() }}</code> → <code>{{ targetName() }}</code>
+        <code>{{ sourceRoute() }}</code> → <code class="route__target">{{ targetRoute() }}</code>
         <button type="button" class="link" (click)="step.set('target')">
           {{ 'transfer.changeTarget' | t }}
         </button>
@@ -420,6 +420,13 @@
             }
           </div>
         </section>
+
+        <app-operation-summary
+          [source]="recapSource()"
+          [target]="targetRoute()"
+          [effect]="recapEffect()"
+          [danger]="mode() === 'Replace'"
+        />
       }
     }
 
@@ -505,6 +512,11 @@
 
     <span class="spacer"></span>
 
+    @if (step() === 'running' && progress()) {
+      <button type="button" class="btn" (click)="showInActivity()">
+        {{ 'activity.showJob' | t }}
+      </button>
+    }
     @if (step() === 'running' && finished()) {
       <button type="button" class="btn" (click)="dismiss()">{{ 'common.close' | t }}</button>
     } @else if (step() === 'running') {
@@ -531,7 +543,7 @@
         </button>
 
         <button type="button" class="btn btn--danger" [disabled]="!canRun()" (click)="run()">
-          {{ 'transfer.run' | t }}
+          {{ 'transfer.runTo' | t: { table: target()?.name ?? '' } }}
         </button>
       }
     }

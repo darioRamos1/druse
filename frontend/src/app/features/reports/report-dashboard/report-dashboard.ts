@@ -138,6 +138,7 @@ import {
   },
 })
 export class ReportDashboard {
+  private readonly _host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly _reportPicker = viewChild<ElementRef<HTMLSelectElement>>('reportPicker');
   private readonly _gateway = inject(ApplicationGateway);
   private readonly _i18n = inject(I18nService);
@@ -247,6 +248,20 @@ export class ReportDashboard {
   });
 
   protected readonly anyActive = computed(() => [...this.values().values()].some(isActive));
+  /**
+   * De cuándo son los datos de la página que se ve: el más antiguo y el más
+   * reciente de sus paneles. Antes de exportar se lee si conviene actualizar.
+   */
+  protected readonly dataSpan = computed(() => {
+    const dates = this.panels()
+      .map((view) => view.snapshot?.completedAtUtc)
+      .filter((date): date is string => !!date)
+      .sort();
+
+    return dates.length === 0 ? null : { oldest: dates[0], newest: dates[dates.length - 1] };
+  });
+  /** Los filtros activos tal como irán en el archivo, para resumirlos antes de exportar. */
+  protected readonly exportFilters = computed(() => this.activeFilters());
 
   protected readonly panels = computed<readonly PanelView[]>(() => this.viewsOf(this.page()));
 
@@ -977,6 +992,21 @@ export class ReportDashboard {
     } catch (error) {
       this.error.set(describeError(error, this._i18n));
     }
+  }
+
+  /** Lleva el inspector a la sección de un nivel: tablero, página o panel. */
+  protected reveal(section: 'board' | 'page' | 'panel'): void {
+    const target = this._host.nativeElement.querySelector<HTMLElement>(
+      `.inspector [data-section="${section}"]`,
+    );
+
+    // El tablero es la primera sección: arriba del todo queda entera bajo la ruta.
+    if (section === 'board') {
+      target?.closest('.inspector')?.scrollTo({ top: 0, behavior: 'smooth' });
+    } else {
+      target?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    }
+    target?.querySelector<HTMLElement>('input, select, button')?.focus({ preventScroll: true });
   }
 
   // --- Exportar ------------------------------------------------------------------------

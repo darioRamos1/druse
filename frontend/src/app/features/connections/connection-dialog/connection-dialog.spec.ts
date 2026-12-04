@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { DesktopHost } from '../../../core/application-gateway/desktop-host';
 import { WorkspaceStore } from '../../../core/workspace/workspace-store';
 import {
   DatabaseEngine,
@@ -77,6 +78,7 @@ describe('ConnectionDialog', () => {
     connectionDatabases: vi.fn(),
     connect: vi.fn(),
     saveConnection: vi.fn(),
+    registerConnection: vi.fn(),
   };
 
   beforeEach(async () => {
@@ -99,6 +101,36 @@ describe('ConnectionDialog', () => {
 
     fixture = TestBed.createComponent(ConnectionDialog);
     fixture.detectChanges();
+  });
+
+  it('en Reportes conserva el formulario tras un error y entrega solo el perfil que pudo guardar', async () => {
+    fixture.componentRef.setInput('purpose', 'report');
+    fixture.detectChanges();
+    setInput(0, 'Ventas');
+    setInput(4, 'analista');
+    const registered = vi.fn();
+    const closed = vi.fn();
+    fixture.componentInstance.registered.subscribe(registered);
+    fixture.componentInstance.closed.subscribe(closed);
+    const submit = () => button('Guardar y usar en el reporte').click();
+    store.testConnection.mockResolvedValueOnce({ok:false, message:'Revisa el usuario'});
+    submit();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(store.registerConnection).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.querySelector('.feedback').textContent).toContain('Revisa el usuario');
+    store.registerConnection.mockResolvedValueOnce(null);
+    submit();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(closed).not.toHaveBeenCalled();
+    expect(registered).not.toHaveBeenCalled();
+    store.registerConnection.mockResolvedValueOnce({id:'ventas'});
+    submit();
+    await fixture.whenStable();
+    expect(registered).toHaveBeenCalledWith({id:'ventas'});
+    expect(closed).toHaveBeenCalledTimes(1);
+    expect(store.connect).not.toHaveBeenCalled();
   });
 
   it('marca los campos obligatorios antes de llamar a la API', async () => {
@@ -455,6 +487,8 @@ describe('ConnectionDialog', () => {
           environment: 'production',
           readOnly: true,
         }),
+        true,
+        expect.any(Function),
       );
       expect(store.saveConnection).not.toHaveBeenCalled();
       expect(closed).toHaveBeenCalledOnce();
@@ -482,7 +516,11 @@ describe('ConnectionDialog', () => {
       button('Conectar').click();
       await fixture.whenStable();
 
-      expect(store.connect).toHaveBeenCalledWith(expect.objectContaining({ id: saved.id }), false);
+      expect(store.connect).toHaveBeenCalledWith(
+        expect.objectContaining({ id: saved.id }),
+        false,
+        expect.any(Function),
+      );
       expect(connected).toHaveBeenCalledOnce();
     });
 
@@ -772,6 +810,146 @@ describe('ConnectionDialog', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.advanced').hidden).toBe(false);
     expect(store.testConnection).not.toHaveBeenCalled();
+  });
+
+  describe('resumen junto al botón', () => {
+    const summary = () =>
+      (fixture.nativeElement as HTMLElement).querySelector('.summary')!.textContent!;
+
+    it('dice adónde se conecta y qué se guardará', () => {
+      setInput(0, 'Ventas');
+      setInput(3, 'tienda');
+
+      expect(summary()).toContain('Destino: 127.0.0.1:5432 · tienda');
+      expect(summary()).toContain(
+        'Se guardará el perfil «Ventas» y la contraseña en Administrador de credenciales.',
+      );
+
+      fixture.componentInstance['storePassword'].set(false);
+      fixture.detectChanges();
+      expect(summary()).toContain('sin la contraseña');
+
+      fixture.componentInstance['save'].set(false);
+      fixture.detectChanges();
+      expect(summary()).toContain('No se guardará');
+    });
+
+    it('sin almacén del sistema no promete guardar la contraseña', () => {
+      store.secretStore.set({ available: false, description: 'Sin llavero' });
+      setInput(0, 'Ventas');
+
+      expect(summary()).toContain('sin la contraseña');
+      store.secretStore.set({ available: true, description: 'Administrador de credenciales' });
+    });
+
+    it('en SQLite el destino es el archivo', () => {
+      button('SQLite').click();
+      fixture.detectChanges();
+
+      expect(summary()).toContain('Destino: falta elegir el archivo');
+      expect(summary()).not.toContain('contraseña');
+    });
+  });
+
+  it('si conectar falla tras guardar, reintentar actualiza ese mismo perfil', async () => {
+    store.connect.mockImplementationOnce(
+      async (_form: unknown, _activate: boolean, onSaved: (id: string) => void) => {
+        onSaved('perfil-guardado');
+        return false;
+      },
+    );
+    store.notice.set('Contraseña incorrecta');
+    setInput(0, 'Ventas');
+    setInput(4, 'analista');
+
+    button('Conectar').click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const feedback = fixture.nativeElement.querySelector('.feedback').textContent;
+    expect(feedback).toContain('Contraseña incorrecta');
+    expect(feedback).toContain('El perfil ya quedó guardado');
+    expect(store.connect.mock.calls[0][0].id).toBeUndefined();
+
+    store.notice.set(null);
+    button('Conectar').click();
+    await fixture.whenStable();
+
+    expect(store.connect.mock.calls[1][0]).toEqual(
+      expect.objectContaining({ id: 'perfil-guardado', name: 'Ventas' }),
+    );
+  });
+
+  it('marca y enfoca el dato que el motor rechazó, y lo desmarca al corregirlo', async () => {
+    button('MySQL').click();
+    fixture.detectChanges();
+    store.testConnection.mockResolvedValueOnce({
+      ok: false,
+      message: 'Access denied for user',
+      code: '1045',
+    });
+    setInput(0, 'Ventas');
+    setInput(4, 'analista');
+
+    button('Probar conexión').click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    await Promise.resolve();
+
+    const password = fixture.nativeElement.querySelector('[data-field="password"]');
+    expect(password.classList).toContain('is-invalid');
+    expect(fixture.nativeElement.textContent).toContain(
+      'El servidor rechazó la contraseña de este usuario.',
+    );
+    expect(document.activeElement).toBe(password);
+
+    password.value = 'otra';
+    password.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(password.classList).not.toContain('is-invalid');
+  });
+
+  it('sin un código conocido no señala ningún campo', async () => {
+    store.testConnection.mockResolvedValueOnce({ ok: false, message: 'Algo raro', code: '99999' });
+    setInput(0, 'Ventas');
+    setInput(4, 'analista');
+
+    button('Probar conexión').click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelectorAll('.is-invalid')).toHaveLength(0);
+  });
+
+  it('en SQLite pide primero el archivo y propone el nombre a partir de él', async () => {
+    const desktop = TestBed.inject(DesktopHost);
+    vi.spyOn(desktop, 'chooseDatabaseFile').mockResolvedValue('C:\\datos\\tienda.sqlite');
+    button('SQLite').click();
+    fixture.detectChanges();
+
+    const first = fixture.nativeElement.querySelector('.field__input');
+    expect(first.getAttribute('data-field')).toBe('database');
+
+    // Lo mismo que pulsar «Examinar…», que solo aparece dentro del escritorio.
+    await fixture.componentInstance['elegirArchivo']();
+    expect(fixture.componentInstance['database']()).toBe('C:\\datos\\tienda.sqlite');
+    expect(fixture.componentInstance['name']()).toBe('tienda');
+  });
+
+  it('una prueba fallida avisa de que aún no se ha guardado nada', async () => {
+    store.testConnection.mockResolvedValueOnce({ ok: false, message: 'Servidor inalcanzable' });
+    setInput(0, 'Ventas');
+    setInput(4, 'analista');
+
+    button('Probar conexión').click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.feedback').textContent).toContain(
+      'Todavía no se ha guardado nada',
+    );
   });
 
   function button(label: string): HTMLButtonElement {

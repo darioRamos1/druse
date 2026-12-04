@@ -7,7 +7,9 @@ import {
   indicatorStatus,
   buildIndicator,
   buildSeries,
+  categoryGroups,
   defaultSettings,
+  goalOf,
   parseSettings,
   repeatedInUse,
   tableView,
@@ -164,6 +166,56 @@ describe('report-chart', () => {
       aggregate: 'Sum',
       sort: 'valueDesc',
     });
+  });
+
+  it('sin columnas numéricas cuenta filas, y agrupa por el texto con menos valores distintos', () => {
+    const textos = [columna('usuario', 'String', 0), columna('rol', 'String', 1)];
+    const filas = [
+      ['ana', 'admin'],
+      ['luis', 'lector'],
+      ['marta', 'lector'],
+    ];
+
+    expect(defaultSettings('Bar', textos, filas)).toMatchObject({
+      category: 'rol',
+      aggregate: 'Count',
+      value: null,
+    });
+    // Sin filas con que medir, la primera que no es número, como antes.
+    expect(defaultSettings('Bar', textos).category).toBe('usuario');
+    // Una columna con un solo valor no agrupa nada: se descarta.
+    expect(
+      defaultSettings('Bar', textos, [
+        ['ana', 'x'],
+        ['luis', 'x'],
+      ]).category,
+    ).toBe('usuario');
+    // Con numéricas se sigue sumando.
+    expect(defaultSettings('Bar', columnas).aggregate).toBe('Sum');
+  });
+
+  it('sugiere fechas para una línea y textos para unas barras', () => {
+    const nombres = (lista: readonly ReportColumn[]) => lista.map((column) => column.name);
+    const línea = categoryGroups('Line', columnas);
+    const barras = categoryGroups('Bar', columnas);
+
+    expect(nombres(línea.suggested)).toEqual(['izquierda.mes']);
+    expect(nombres(línea.others)).toEqual([
+      'izquierda.municipio',
+      'izquierda.venta',
+      'derecha.meta',
+    ]);
+    expect(nombres(barras.suggested)).toEqual(['izquierda.municipio']);
+    expect(defaultSettings('Line', [columnas[1], columnas[0], columnas[2]]).category).toBe(
+      'izquierda.mes',
+    );
+  });
+
+  it('cada propósito lleva a su visualización, y la tabla no tiene propósito', () => {
+    expect(goalOf('Bar')).toBe('compare');
+    expect(goalOf('Line')).toBe('trend');
+    expect(goalOf('Indicator')).toBe('figure');
+    expect(goalOf('Table')).toBeNull();
   });
 
   it('la tabla enseña solo las columnas elegidas, en su orden', () => {

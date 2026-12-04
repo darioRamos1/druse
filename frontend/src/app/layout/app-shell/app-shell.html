@@ -89,6 +89,8 @@
       [running]="running()"
       [canceling]="canceling()"
       [hasSelection]="hasSelection()"
+      [statementCount]="statements().count"
+      [currentStatement]="statements().current"
       [canExecute]="hasConnection()"
       [timeoutSeconds]="timeoutSeconds()"
       [maxRows]="maxRows()"
@@ -144,6 +146,7 @@
         (newTab)="createTab()"
         (openPalette)="paletteOpen.set(true)"
         (openInBuilder)="openComposedAt($event)"
+        (explainSelection)="explainSelection()"
         (showShortcuts)="shortcutsOpen.set(true)"
         (formatFailed)="onFormatFailed($event)"
       />
@@ -224,6 +227,8 @@
       [canAnalyzeRows]="canAnalyzeRows() && !analyzablePlan()"
       (analyzeRows)="analyzeQueryRows($event)"
       (explainError)="explainQueryError($event)"
+      [engine]="hasConnection() ? activeEngine() : null"
+      (revealError)="revealExecutionError()"
       [running]="running()"
       [canceling]="canceling()"
       [timeoutSeconds]="timeoutSeconds()"
@@ -307,6 +312,10 @@
       [context]="aiContext()"
       [requestedTable]="aiTableRequest()"
       [requestedError]="aiErrorRequest()"
+      [requestedSelection]="aiSelectionRequest()"
+      [selectionAvailable]="hasSelection()"
+      (explainSelection)="explainSelection()"
+      (composeRequested)="composeFromAssistant($event)"
       [requestedPlan]="aiPlanRequest()"
       (planReceived)="aiPlanRequest.set(null)"
       [requestedRows]="aiRowsRequest()"
@@ -391,6 +400,7 @@
       (openTable)="designFromDiagram($event)"
       (designForeignKey)="designKeyFromDiagram($event)"
       (openData)="dataFromDiagram($event)"
+      (composeQuery)="composeFromDiagram($event)"
       (closed)="closeDiagram()"
     />
   }
@@ -413,6 +423,7 @@
       <app-backup-dialog
         [target]="destino"
         [sessionId]="backupSessionId()"
+        [connectionName]="connectionNameOf(destino.connectionId)"
         (closed)="closeBackup()"
       />
     }
@@ -426,6 +437,7 @@
       <app-restore-dialog
         [target]="destino"
         [sessionId]="restoreSessionId()"
+        [connectionName]="connectionNameOf(destino.connectionId)"
         (closed)="closeRestore()"
       />
     }
@@ -439,6 +451,7 @@
       [engine]="engineFor(destino.connectionId)"
       [connectionId]="destino.connectionId"
       [initialState]="builderState()"
+      [joinTables]="builderJoins()"
       (insert)="insertComposed($event)"
       (composed)="rememberComposed($event)"
       (closed)="closeBuilder()"
@@ -485,7 +498,7 @@
 
 @defer (when activityOpen()) {
   @if (activityOpen()) {
-    <app-activity-dialog (closed)="activityOpen.set(false)" />
+    <app-activity-dialog (closed)="closeActivity()" />
   }
 }
 
@@ -496,7 +509,7 @@
       [nodes]="searchableRelations()"
       [snippets]="snippets()"
       [tabs]="tabs()"
-      (activateTab)="selectTab($event)"
+      (activateTab)="selectTabFromPalette($event)"
       [hasConnection]="hasConnection()"
       [running]="running()"
       [transactionOpen]="transaction() !== null"
@@ -521,6 +534,7 @@
       (copyQualifiedName)="copyQualifiedName()"
       (openDiagram)="openDiagramHere()"
       (openReports)="openReports()"
+      (explainSelection)="explainSelection()"
       (transaction)="runTransactionCommand($event)"
       (showShortcuts)="shortcutsOpen.set(true)"
     />

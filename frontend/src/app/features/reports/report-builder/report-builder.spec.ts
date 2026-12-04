@@ -1,11 +1,13 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { Observable, of } from 'rxjs';
 
 import { ApplicationGateway } from '../../../core/application-gateway/application-gateway';
 import { WorkspaceStore } from '../../../core/workspace/workspace-store';
 import { ReportDataset, ReportDatasetPreview } from '../../../shared/models/reports';
-import { ConnectionSummary } from '../../../shared/models/workspace';
+import { ConnectionSummary, SavedConnection } from '../../../shared/models/workspace';
+import { ConnectionDialog } from '../../connections/connection-dialog/connection-dialog';
 import { ReportBuilder } from './report-builder';
 
 const conexion = {
@@ -48,6 +50,7 @@ describe('ReportBuilder', () => {
   let respuesta: ReportDatasetPreview;
   let pedidos: ReportDataset[];
   let guardados: ReportDataset[];
+  const perfiles = signal<ConnectionSummary[]>([]);
 
   async function asentar(): Promise<void> {
     for (let intento = 0; intento < 20; intento++) {
@@ -87,6 +90,7 @@ describe('ReportBuilder', () => {
   }
 
   beforeEach(async () => {
+    perfiles.set([conexion]);
     respuesta = vista();
     pedidos = [];
     guardados = [];
@@ -112,7 +116,14 @@ describe('ReportBuilder', () => {
       imports: [ReportBuilder],
       providers: [
         { provide: ApplicationGateway, useValue: gateway },
-        { provide: WorkspaceStore, useValue: { connections: signal([conexion]) } },
+        {
+          provide: WorkspaceStore,
+          useValue: {
+            connections: perfiles,
+            engines: signal([]),
+            secretStore: signal(null),
+          },
+        },
       ],
     }).compileComponents();
 
@@ -124,6 +135,47 @@ describe('ReportBuilder', () => {
   it('empieza vacío y pide una fuente', () => {
     expect(el('.empty__title').textContent).toContain('Nuevo conjunto de datos');
     expect(botón('Vista previa').disabled).toBe(true);
+  });
+
+  it('regresa al borrador al cancelar y prepara la fuente con el perfil recién registrado', async () => {
+    perfiles.set([]);
+    fixture.detectChanges();
+    escribir('.head__name', 'Usuarios por rol');
+    botón('Crear conexión').click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const dialog = () => el<HTMLElement>('app-connection-dialog');
+    expect(dialog()).toBeTruthy();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    fixture.detectChanges();
+    expect(dialog()).toBeNull();
+    expect(el<HTMLInputElement>('.head__name').value).toBe('Usuarios por rol');
+    botón('Crear conexión').click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const created: SavedConnection = {
+      id: 'nuevo',
+      name: 'Metas',
+      engine: 'sqlserver',
+      database: 'metas',
+      host: 'localhost',
+      port: 1433,
+      username: 'analista',
+      authentication: 'password',
+      environment: 'testing',
+      readOnly: true,
+      hasStoredPassword: false,
+      sslMode: 'prefer',
+    };
+    perfiles.set([conexion, { ...conexion, ...created }]);
+    const child = fixture.debugElement.query(By.directive(ConnectionDialog))
+      .componentInstance as ConnectionDialog;
+    child.registered.emit(created);
+    child.closed.emit();
+    await asentar();
+    expect(el<HTMLSelectElement>('.inspector select').value).toBe('nuevo');
+    expect(el<HTMLInputElement>('input[list^="reports-databases"]').value).toBe('metas');
+    expect(el<HTMLInputElement>('.head__name').value).toBe('Usuarios por rol');
   });
 
   it('lee la fuente y enseña la muestra con números a la derecha y NULL marcado', async () => {
@@ -242,6 +294,8 @@ describe('ReportBuilder', () => {
         matchedRows: 2,
         unmatchedLeftRows: 1,
         unmatchedRightRows: 0,
+        unmatchedLeftSample: [['11001', null]],
+        unmatchedRightSample: [],
         repeatedColumns: ['derecha.meta'],
         isSample: false,
       },
@@ -254,6 +308,23 @@ describe('ReportBuilder', () => {
     expect(el('.diagnostic--warning').textContent).toContain('Fuente 2.meta');
     expect(el('th.is-repeated').textContent).toContain('Fuente 2.meta');
     expect(el('th').textContent).toContain('Fuente 1.municipio');
+
+    // El contador sin pareja abre esas filas, con las columnas de su fuente; el
+    // de la derecha, sin filas que enseñar, no ofrece nada.
+    const abrir = [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+        '.summary__open',
+      ),
+    ];
+    expect(abrir).toHaveLength(1);
+    abrir[0].click();
+    fixture.detectChanges();
+    expect(el('.unmatched__title').textContent).toContain('La fila sin pareja de Fuente 1');
+    expect(el('.unmatched td').textContent).toContain('11001');
+    expect(el('.unmatched thead').textContent).toContain('municipio');
+    botón('Volver a la combinación').click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.unmatched')).toBeNull();
   });
 
   it('pregunta antes de cerrar con cambios sin guardar', async () => {

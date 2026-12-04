@@ -3,6 +3,7 @@ import {
   Component,
   DestroyRef,
   ElementRef,
+  afterRenderEffect,
   inject,
   output,
   signal,
@@ -18,6 +19,7 @@ import {
   ApplicationGateway,
   JobSummary,
 } from '../../../core/application-gateway/application-gateway';
+import { ActivityRequestService } from '../../../core/jobs/activity-request.service';
 import { RunningJobsService } from '../../../core/jobs/running-jobs.service';
 import { DialogBackdrop } from '../../../shared/a11y/dialog-backdrop';
 import { DialogFocus } from '../../../shared/a11y/dialog-focus';
@@ -39,6 +41,10 @@ export class ActivityDialog {
   private readonly destroyRef = inject(DestroyRef);
   private readonly _i18n = inject(I18nService);
   private readonly closeButton = viewChild<ElementRef<HTMLButtonElement>>('closeButton');
+  private readonly _host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  /** El trabajo por el que se abrió Actividad, si se pidió uno: se marca y se lleva a la vista. */
+  protected readonly focusJob = inject(ActivityRequestService).job;
 
   // Si la API no responde, todavía se puede consultar el aviso del arranque.
   protected readonly jobs = signal<readonly JobSummary[]>(this.runningJobs.interrupted());
@@ -47,6 +53,21 @@ export class ActivityDialog {
 
   constructor() {
     this.refresh();
+
+    // Cuando llega la lista, el trabajo pedido se lleva a la vista una sola vez.
+    let shown: string | null = null;
+    afterRenderEffect(() => {
+      const id = this.focusJob();
+
+      if (!id || id === shown || !this.jobs().some((job) => job.id === id)) {
+        return;
+      }
+
+      shown = id;
+      this._host.nativeElement
+        .querySelector<HTMLElement>(`[data-job="${CSS.escape(id)}"]`)
+        ?.scrollIntoView({ block: 'nearest' });
+    });
   }
 
   protected refresh(): void {

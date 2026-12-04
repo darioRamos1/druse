@@ -75,7 +75,7 @@
         <button
           type="button"
           class="item__sql"
-          [title]="'history.reuse' | t"
+          [title]="'history.reuse' | t: { connection: entry.connectionName, database: entry.database }"
           (click)="reuse.emit(entry)"
         >
           {{ summarize(entry.sql) }}

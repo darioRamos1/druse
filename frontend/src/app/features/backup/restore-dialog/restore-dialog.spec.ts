@@ -143,7 +143,7 @@ describe('RestoreDialog', () => {
     fixture.detectChanges();
   });
 
-  /** Escribe una ruta y pulsa «Mirar». */
+  /** Escribe una ruta y pulsa «Inspeccionar respaldo». */
   async function inspect(): Promise<void> {
     const input = element.querySelector<HTMLInputElement>('.picker__path')!;
 
@@ -152,7 +152,7 @@ describe('RestoreDialog', () => {
     fixture.detectChanges();
 
     [...element.querySelectorAll<HTMLButtonElement>('.picker button')]
-      .find((button) => button.textContent?.includes('Mirar'))
+      .find((button) => button.textContent?.includes('Inspeccionar respaldo'))
       ?.click();
 
     await settle(fixture);
@@ -174,6 +174,36 @@ describe('RestoreDialog', () => {
 
     expect(element.querySelector('.facts')?.textContent).toContain('PostgreSql');
     expect(element.textContent).toContain('12 instrucciones');
+  });
+
+  /**
+   * En SQLite la «base» del manifiesto es la ruta del archivo: en pantalla va el
+   * nombre, con la ruta entera disponible en el `title`.
+   */
+  it('el nombre de la base abierta y la coma que le sigue no quedan separados por un espacio', async () => {
+    await inspect();
+
+    const texto = element.querySelector('.where')?.textContent ?? '';
+    expect(texto).toContain('la base abierta');
+    expect(texto).not.toContain(' ,');
+  });
+
+  it('de un respaldo de SQLite enseña el archivo y no la ruta, con sus tablas y filas', async () => {
+    const ruta = 'C:\\Users\\ana\\datos\\ventas.db';
+
+    gateway.inspection = {
+      ...limpio,
+      manifest: { ...limpio.manifest!, engine: 'Sqlite', database: ruta, tables: 2, rows: 41 },
+      sourceDatabase: ruta,
+    };
+
+    await inspect();
+
+    const origen = element.querySelectorAll('.facts dd')[1];
+
+    expect(origen.textContent?.trim()).toBe('ventas.db');
+    expect(origen.getAttribute('title')).toBe(ruta);
+    expect(element.querySelector('.facts')?.textContent).toContain('2 tablas · 41 filas');
   });
 
   /**
@@ -338,7 +368,7 @@ describe('RestoreDialog', () => {
       elegirNueva();
 
       expect(nombre().value).toBe('ventas');
-      expect(lanzar().textContent).toContain('Crear y restaurar');
+      expect(lanzar().textContent).toContain('Crear ventas y restaurar');
     });
 
     it('manda el nombre para que el proceso local la cree', async () => {
@@ -369,5 +399,63 @@ describe('RestoreDialog', () => {
 
       expect(gateway.started.at(-1)?.newDatabase).toBeUndefined();
     });
+  });
+  it('antes de restaurar reúne archivo, conexión y base receptora, y qué tablas chocarían', async () => {
+    fixture.componentRef.setInput('connectionName', 'Pruebas');
+    gateway.inspection = {
+      ...limpio,
+      collisions: [{ table: 'tienda.clientes', rows: 40 }],
+    };
+    await inspect();
+
+    const resumen = element.querySelector('app-operation-summary')!.textContent!;
+    expect(resumen).toContain('C:/respaldos/tienda.sql · base druse_test, 2 tablas');
+    expect(resumen).toContain('Pruebas › druse_test');
+    expect(resumen).toContain('1 tabla ya existe en druse_test: no se borra nada');
+    expect([...element.querySelectorAll('.foot button')].at(-1)!.textContent!.trim()).toBe(
+      'Restaurar en druse_test',
+    );
+  });
+
+  it('volver tras un fallo conserva el archivo, la base nueva y su nombre', async () => {
+    fixture.componentRef.setInput('connectionName', 'Pruebas');
+    gateway.status = {
+      ...gateway.status,
+      step: 'Done',
+      outcome: 'Failed',
+      failure: { index: 2, statement: 'SELECT 1', message: 'falló' },
+    };
+    await inspect();
+
+    [...element.querySelectorAll<HTMLInputElement>('input[name="destination"]')]
+      .at(-1)!
+      .dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    const nombre = element.querySelector<HTMLInputElement>('.where__name input')!;
+    nombre.value = 'tienda_copia';
+    nombre.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    [...element.querySelectorAll<HTMLButtonElement>('.foot button')].at(-1)!.click();
+    await settle(fixture);
+    await polled(fixture);
+
+    [...element.querySelectorAll<HTMLButtonElement>('.actions button')]
+      .find((button) => button.textContent?.includes('Volver a la revisión'))!
+      .click();
+    await settle(fixture);
+
+    expect(element.querySelector<HTMLInputElement>('.picker__path')!.value).toBe(
+      'C:/respaldos/tienda.sql',
+    );
+    expect(element.querySelector<HTMLInputElement>('.where__name input')!.value).toBe(
+      'tienda_copia',
+    );
+    expect(element.querySelector('app-operation-summary')!.textContent).toContain(
+      'Pruebas › tienda_copia (nueva)',
+    );
+    expect([...element.querySelectorAll('.foot button')].at(-1)!.textContent!.trim()).toBe(
+      'Crear tienda_copia y restaurar',
+    );
   });
 });

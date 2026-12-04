@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { abrir, apuntarPestana, conectar, ejecutar, escribirSql, situarCursor } from '../support/druse';
 import { medir } from '../support/medir';
+import { comprobarTresTablas } from '../support/query-canvas';
 import {
   METAS_SQL,
   VENTAS_SQL,
@@ -164,7 +165,7 @@ test.describe('barrido visual', () => {
     await expect(page.locator('.filter-scope')).toContainText('no se aplican al exportar');
     await foto(page, '01b-alcance-filtros');
     await page.getByRole('button', { name: /Exportar CSV/ }).click();
-    await expect(page.getByRole('menu', { name: 'Exportar la consulta original' })).toBeVisible();
+    await expect(page.getByRole('menu', { name: 'Exportar o copiar resultados' })).toBeVisible();
     await foto(page, '01c-alcance-exportacion');
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Limpiar filtros', exact: true }).click();
@@ -423,7 +424,7 @@ test.describe('barrido visual', () => {
     const respaldo = page.locator('app-backup-dialog');
 
     await expect(respaldo).toBeVisible({ timeout: 30_000 });
-    await respaldo.getByRole('button', { name: '3. Cómo' }).click();
+    await respaldo.getByRole('button', { name: '3. Formato y destino' }).click();
     await respaldo.getByRole('radio', { name: 'Carpeta por tipo de objeto' }).check();
 
     await expect(
@@ -716,6 +717,11 @@ test.describe('barrido visual', () => {
           name: 'ejemplo.csv', mimeType: 'text/csv', buffer: Buffer.from('id\n'),
         });
         await foto(page, '13aa-importar-pendiente-de-analizar', dialogo.locator('.dialog'));
+      }
+      if (selector === 'app-query-builder') {
+        await comprobarTresTablas(page, dialogo, 'ciudad');
+        await foto(page, '13bb-uniones-tres-tablas', dialogo.locator('.dialog').first());
+        await dialogo.getByRole('button', { name: 'Cancelar', exact: true }).last().click();
       }
       await cerrar(page, dialogo, nombre);
     }

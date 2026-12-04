@@ -21,6 +21,7 @@ import { ConnectionsSidebar } from '../../features/connections/connections-sideb
 import { ConnectionDialog } from '../../features/connections/connection-dialog/connection-dialog';
 import { EditorToolbar } from '../../features/query-editor/editor-toolbar/editor-toolbar';
 import { ResultsPanel } from '../../features/query-results/results-panel/results-panel';
+import { ActivityRequestService } from '../../core/jobs/activity-request.service';
 
 /** Gateway que no habla con nadie: el shell debe montarse sin API detrás. */
 function silentGateway(): Partial<ApplicationGateway> {
@@ -171,6 +172,44 @@ describe('AppShell', () => {
       title: 'Historial · Consulta',
     });
     expect(execute).not.toHaveBeenCalled();
+  });
+
+  it('componer desde el diagrama lo cierra y abre el compositor con las tablas unidas', () => {
+    const shell = fixture.componentInstance as any;
+    const esquema = {
+      id: 'conexion|druse_test|schema:ventas',
+      label: 'ventas',
+      kind: 'schema',
+      depth: 2,
+      expandable: true,
+      expanded: false,
+      loading: false,
+      connectionId: 'conexion',
+    };
+    const tabla = (name: string): DatabaseObject => ({
+      id: `table:ventas.${name}`,
+      name,
+      kind: 'table',
+      database: 'druse_test',
+      schema: 'ventas',
+      hasChildren: true,
+    });
+
+    shell.diagramTarget.set(esquema);
+    shell.composeFromDiagram({ table: tabla('factura'), related: [tabla('cliente')] });
+
+    expect(shell.diagramTarget()).toBeNull();
+    expect(shell.builderTarget()).toMatchObject({
+      kind: 'table',
+      label: 'factura',
+      connectionId: 'conexion',
+      source: { name: 'factura' },
+    });
+    expect(shell.builderJoins().map((table: DatabaseObject) => table.name)).toEqual(['cliente']);
+
+    // Cerrar el compositor olvida las uniones pedidas: la próxima vez se abre solo.
+    shell.closeBuilder();
+    expect(shell.builderJoins()).toEqual([]);
   });
 
   it('reproduce las cinco zonas del mockup', () => {
@@ -775,6 +814,24 @@ describe('AppShell', () => {
     expect(element.querySelector('app-activity-dialog')).toBeNull();
   });
 
+  it('un asistente abre Actividad con su trabajo, y al cerrarla se olvida', async () => {
+    const peticiones = TestBed.inject(ActivityRequestService);
+
+    peticiones.open('job-7');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(element.querySelector('app-activity-dialog')).not.toBeNull();
+
+    element
+      .querySelector<HTMLElement>('app-activity-dialog .dialog')!
+      .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    fixture.detectChanges();
+
+    expect(element.querySelector('app-activity-dialog')).toBeNull();
+    expect(peticiones.job()).toBeNull();
+  });
+
   it('duplicar la pestaña deja el mismo SQL en otra nueva', async () => {
     const store = TestBed.inject(WorkspaceStore);
     store.updateSql('SELECT 42;');
@@ -948,6 +1005,32 @@ describe('AppShell', () => {
     await fixture.whenStable();
     expect(panel.hidden).toBe(true);
     expect(document.activeElement).toBe(toggle);
+  });
+
+  it('Escape con el foco en el botón Asistente cierra el panel abierto y deja el foco en el botón', async () => {
+    const toggle = element.querySelector<HTMLButtonElement>('app-top-bar .assistant')!;
+    const panel = () => element.querySelector<HTMLElement>('app-ai-panel')!;
+    toggle.click();
+    await fixture.whenStable();
+    expect(panel().hidden).toBe(false);
+    toggle.focus();
+    toggle.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+    );
+    await fixture.whenStable();
+    expect(panel().hidden).toBe(true);
+    expect(document.activeElement).toBe(toggle);
+  });
+
+  it('con el asistente cerrado, Escape en su botón no lo abre ni lo cierra', async () => {
+    const toggle = element.querySelector<HTMLButtonElement>('app-top-bar .assistant')!;
+    toggle.focus();
+    toggle.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+    );
+    await fixture.whenStable();
+    const panel = element.querySelector<HTMLElement>('app-ai-panel');
+    expect(!panel || panel.hidden).toBe(true);
   });
 
   it('pliega el explorador sin perder el filtro ni el ancho elegido y el atajo lo recupera', async () => {

@@ -4,6 +4,7 @@ using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 
 using Druse.Application.Abstractions;
 using Druse.Domain;
@@ -305,9 +306,28 @@ public sealed class SingleFileArchive : BackupArchive
         var engine = Value(lines, "Motor:");
         var parts = engine?.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries) ?? [];
 
+        // «Origen» es «servidor/base». Se parte por la PRIMERA barra: un host no
+        // lleva barras, pero la «base» de SQLite es la ruta del archivo y puede
+        // llevarlas (o llevar barras invertidas de Windows, que aquí no se tocan). Acortarla a
+        // un nombre de archivo es cosa de la presentación, no del dato.
+        var origin = Value(lines, "Origen:");
+        var slash = origin?.IndexOf('/', StringComparison.Ordinal) ?? -1;
+        var server = slash >= 0 ? origin![..slash].Trim() : null;
+        var database = slash >= 0 ? origin![(slash + 1)..].Trim() : origin;
+
+        // «Contenido: N tablas, M con datos, K filas»: se leen los tres enteros en
+        // orden y no las palabras, así que el parseo no depende del texto fijo.
+        var counts = Regex.Matches(Value(lines, "Contenido:") ?? string.Empty, @"\d+")
+            .Select(match => long.Parse(match.Value, CultureInfo.InvariantCulture))
+            .ToList();
+
         return new BackupManifest
         {
             DruseVersion = string.Empty,
+            Tables = counts.Count > 0 ? (int)counts[0] : 0,
+            TablesWithData = counts.Count > 1 ? (int)counts[1] : 0,
+            Rows = counts.Count > 2 ? counts[2] : 0,
+            Server = string.IsNullOrEmpty(server) ? null : server,
             CreatedAt = Moment(Value(lines, "Fecha:")),
             Engine = parts.Length > 0 && Enum.TryParse<DatabaseEngine>(parts[0], out var parsed)
                 ? parsed
@@ -320,7 +340,7 @@ public sealed class SingleFileArchive : BackupArchive
                 out var format)
                 ? format
                 : 1,
-            Database = Value(lines, "Origen:")?.Split('/').LastOrDefault(),
+            Database = string.IsNullOrEmpty(database) ? null : database,
             Outcome = Enum.TryParse<BackupOutcome>(Value(lines, "Resultado:"), out var outcome)
                 ? outcome
                 : BackupOutcome.Completed,

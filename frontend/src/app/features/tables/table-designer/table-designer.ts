@@ -1,6 +1,9 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -125,6 +128,8 @@ interface DesignRow {
 export class TableDesigner {
   private readonly _store = inject(WorkspaceStore);
   private readonly _i18n = inject(I18nService);
+  private readonly _host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly _injector = inject(Injector);
 
   readonly connectionId = input.required<string>();
 
@@ -236,6 +241,73 @@ export class TableDesigner {
       this.constraints().some((row) => row.dropped && row.origin) ||
       this.primaryKeyChanged(),
   );
+
+  /**
+   * Lo que cambia, contado en palabras: va junto a «Ver SQL» para que se sepa
+   * qué se está a punto de revisar antes de leer el DDL.
+   *
+   * Se calcula del formulario, no del SQL: está al día mientras se escribe, y el
+   * SQL sigue siendo lo que manda al aplicar.
+   */
+  protected readonly changeSummary = computed<readonly string[]>(() => {
+    const t = (key: string, count: number) => this._i18n.t(key, { count });
+    const rows = this.rows();
+
+    if (!this.editing()) {
+      return [t('designer.summary.newTable', rows.filter((row) => !row.dropped).length)];
+    }
+
+    const kept = rows.filter((row) => row.origin && !row.dropped);
+    const indexes = this.indexes().filter((row) => !row.locked);
+    const counts: readonly (readonly [string, number])[] = [
+      ['designer.summary.tableRenamed', this.name().trim() !== this.original ? 1 : 0],
+      ['designer.summary.columnsAdded', rows.filter((row) => !row.origin && !row.dropped).length],
+      [
+        'designer.summary.columnsRenamed',
+        kept.filter((row) => row.name.trim() !== row.origin).length,
+      ],
+      ['designer.summary.columnsChanged', kept.filter((row) => this.columnChanged(row)).length],
+      ['designer.summary.columnsDropped', rows.filter((row) => row.origin && row.dropped).length],
+      ['designer.summary.primaryKey', this.primaryKeyChanged() ? 1 : 0],
+      [
+        'designer.summary.indexesAdded',
+        indexes.filter((row) => !row.origin && !row.dropped).length,
+      ],
+      [
+        'designer.summary.indexesChanged',
+        indexes.filter((row) => row.origin && !row.dropped && this.indexChanged(row)).length,
+      ],
+      [
+        'designer.summary.indexesDropped',
+        indexes.filter((row) => row.origin && row.dropped).length,
+      ],
+      [
+        'designer.summary.keysAdded',
+        this.foreignKeys().filter((row) => !row.origin && !row.dropped).length,
+      ],
+      [
+        'designer.summary.keysDropped',
+        this.foreignKeys().filter((row) => row.origin && row.dropped).length,
+      ],
+      [
+        'designer.summary.constraintsAdded',
+        this.constraints().filter((row) => !row.origin && !row.dropped).length,
+      ],
+      [
+        'designer.summary.constraintsDropped',
+        this.constraints().filter((row) => row.origin && row.dropped).length,
+      ],
+    ];
+
+    // Las frases van en minúscula para unirse con « · »; la primera abre la lista.
+    return counts
+      .filter(([, count]) => count > 0)
+      .map(([key, count], position) => {
+        const text = t(key, count);
+
+        return position === 0 ? text.charAt(0).toLocaleUpperCase() + text.slice(1) : text;
+      });
+  });
 
   /** Estructuras que ofrece el motor; vacío significa que no se elige. */
   protected readonly methods = computed(() => this.capabilities().methods);
@@ -521,6 +593,17 @@ export class TableDesigner {
 
       this.statements.set(statements);
 
+      // El SQL sale al final del formulario: se lleva a la vista para leerlo.
+      if (statements.length > 0) {
+        afterNextRender(
+          () =>
+            this._host.nativeElement
+              .querySelector<HTMLElement>('.will-run')
+              ?.scrollIntoView?.({ block: 'nearest' }),
+          { injector: this._injector },
+        );
+      }
+
       if (statements.length === 0) {
         this.error.set(this._store.notice() ?? this._i18n.t('designer.noChanges'));
       }
@@ -776,6 +859,19 @@ export class TableDesigner {
    * Se compara con el orden incluido: en una clave compuesta, `(a, b)` y `(b, a)`
    * no son la misma clave y producen índices distintos.
    */
+  /** Tipo, nulos, identidad o valor por defecto distintos de como se abrió; el nombre se cuenta aparte. */
+  private columnChanged(row: DesignRow): boolean {
+    const before = row.before;
+
+    return (
+      !!before &&
+      (before.dataType.trim() !== row.dataType.trim() ||
+        before.isNullable !== row.isNullable ||
+        before.isIdentity !== row.isIdentity ||
+        before.defaultValue.trim() !== row.defaultValue.trim())
+    );
+  }
+
   private primaryKeyChanged(): boolean {
     if (!this.editing()) {
       return false;

@@ -20,6 +20,7 @@ import { ExportFormat } from '../../../core/application-gateway/application-gate
 import { shortcutLabel } from '../../../core/shortcuts/shortcut-label';
 import {
   CellEdit,
+  DatabaseEngine,
   QueryHistoryEntry,
   QueryHistoryFilter,
   QueryResult,
@@ -31,6 +32,7 @@ import { QueryHistory } from '../../query-history/query-history/query-history';
 import { CopyFormat } from '../results-grid/copy-formats';
 import { ResultsGrid } from '../results-grid/results-grid';
 import { formatNumber } from '../../../core/i18n/locale-format';
+import { ERROR_HINT_KEYS, errorHintKind } from './error-hint';
 
 type ResultsTab = 'results' | 'messages' | 'history';
 
@@ -52,6 +54,25 @@ export class ResultsPanel {
   readonly result = input<QueryResult | null>(null);
   readonly canExplainError = input(false);
   readonly explainError = output<string>();
+
+  /** Motor de la pestaña, para reconocer el fallo y explicarlo sin asistente. */
+  readonly engine = input<DatabaseEngine | null>(null);
+
+  /** Llevar el cursor al sitio del fallo que ya está marcado en el editor. */
+  readonly revealError = output<void>();
+
+  /**
+   * La explicación sin IA del fallo, si es de los que se reconocen.
+   *
+   * Va siempre, haya proveedor o no: con el asistente apagado es la única ayuda,
+   * y con él encendido resuelve lo habitual sin enviar nada fuera del equipo.
+   */
+  protected readonly errorHint = computed(() => {
+    const result = this.result();
+    const kind = result?.state === 'failed' ? errorHintKind(this.engine(), result.error) : null;
+
+    return kind ? ERROR_HINT_KEYS[kind] : null;
+  });
   readonly canAnalyzePlan = input(false);
   readonly analyzePlan = output<string>();
   readonly canAnalyzeRows = input(false);
@@ -224,6 +245,20 @@ export class ResultsPanel {
     this.toggleMenu(event.currentTarget as HTMLElement, 'copy');
   }
 
+  /** «Filas visibles»: lo que pasa los filtros, al portapapeles y sin volver a la base. */
+  protected copyVisible(): void {
+    // El elemento pulsado desaparece con el menú: el foco vuelve al botón.
+    this.closeMenus(true);
+    void this.grid()?.copyVisible();
+  }
+
+  /** «Selección», desde el menú de exportar: el mismo formato que «Copiar como → Para Excel». */
+  protected copySelection(): void {
+    // El elemento pulsado desaparece con el menú: el foco vuelve al botón.
+    this.closeMenus(true);
+    void this.grid()?.copyAs('excel');
+  }
+
   protected chooseCopy(format: CopyFormat): void {
     this.closeMenus(true);
     void this.grid()?.copyAs(format);
@@ -279,7 +314,7 @@ export class ResultsPanel {
             ),
           ),
         });
-        const items = menu.querySelectorAll<HTMLButtonElement>('[role="menuitem"]');
+        const items = menu.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)');
         items[last ? items.length - 1 : 0]?.focus();
       },
       { injector: this.injector },
@@ -305,7 +340,7 @@ export class ResultsPanel {
       return;
     }
     if (onTrigger || !['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
-    const items = Array.from(container.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'));
+    const items = Array.from(container.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)'));
     if (!items.length) return;
     const current = items.indexOf(event.target as HTMLButtonElement);
     const next =

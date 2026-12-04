@@ -311,6 +311,29 @@ describe('CommandPalette', () => {
     expect(option('Ejecutar selección').textContent).toContain('Ctrl+Shift+Enter');
   });
 
+  it('explicar la selección solo está disponible con texto marcado', () => {
+    const explain = vi.fn();
+    fixture.componentInstance.explainSelection.subscribe(explain);
+    fixture.componentRef.setInput('hasSelection', false);
+    const input = search('Explicar la selección con el asistente');
+    expect(option('Explicar la selección con el asistente').getAttribute('aria-disabled')).toBe(
+      'true',
+    );
+    expect(option('Explicar la selección con el asistente').textContent).toContain(
+      'Marca un fragmento',
+    );
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(explain).not.toHaveBeenCalled();
+
+    fixture.componentRef.setInput('hasSelection', true);
+    fixture.detectChanges();
+    expect(option('Explicar la selección con el asistente').hasAttribute('aria-disabled')).toBe(
+      false,
+    );
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(explain).toHaveBeenCalledTimes(1);
+  });
+
   it('duplicar la pestaña se pide desde la paleta', () => {
     let pedido = 0;
     fixture.componentInstance.duplicateTab.subscribe(() => pedido++);
@@ -330,18 +353,83 @@ describe('CommandPalette', () => {
     expect(text).toContain('Pruebas · druse_test · public.users');
   });
 
-  it('presenta los tipos de resultado en español', () => {
+  it('agrupa los resultados por tipo, con títulos en español', () => {
     const element = fixture.nativeElement as HTMLElement;
-    const kinds = [...element.querySelectorAll<HTMLElement>('.result__kind')].map((item) =>
+    const titles = [...element.querySelectorAll<HTMLElement>('.group__title')].map((item) =>
       item.textContent?.trim(),
     );
 
-    expect(kinds).toContain('comando');
-    expect(kinds).toContain('conexión');
-    expect(kinds).toContain('tabla');
-    expect(kinds).toContain('fragmento');
-    expect(kinds).not.toContain('command');
-    expect(kinds).not.toContain('connection');
+    expect(titles).toEqual([
+      'Pestañas abiertas',
+      'Comandos',
+      'Fragmentos',
+      'Conexiones',
+      'Tablas y vistas',
+    ]);
+    const kinds = [...element.querySelectorAll<HTMLElement>('.result__kind')].map((item) =>
+      item.textContent?.trim(),
+    );
+    expect(kinds).toEqual(['tabla']);
+  });
+
+  it('las flechas recorren los bloques como una sola lista', async () => {
+    // jsdom no desplaza: basta con que la llamada exista.
+    Element.prototype.scrollIntoView ??= () => undefined;
+    const input = fixture.nativeElement.querySelector('input') as HTMLInputElement;
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp' }));
+    fixture.detectChanges();
+
+    const selected = (fixture.nativeElement as HTMLElement).querySelector('.result.is-selected');
+    expect(selected?.textContent).toContain('users');
+    expect(input.getAttribute('aria-activedescendant')).toBe(selected?.id);
+    await fixture.whenStable();
+  });
+
+  it('pone la ruta junto a las tablas homónimas y la posición junto a pestañas iguales', () => {
+    const other: ExplorerNode = {
+      ...table,
+      id: 'connection-2|table:main.users',
+      connectionId: 'connection-2',
+      source: { ...table.source, schema: 'main', database: 'main' },
+    };
+    fixture.componentRef.setInput('connections', [
+      connection,
+      { ...connection, id: 'connection-2', name: 'Tienda' },
+    ]);
+    fixture.componentRef.setInput('nodes', [table, other]);
+    fixture.componentRef.setInput('tabs', [
+      openTab,
+      {
+        ...openTab,
+        id: 'q8',
+        active: false,
+        sql: 'SELECT *\nFROM facturas\n-- solo las cobradas\nWHERE pagada',
+      },
+    ]);
+    fixture.detectChanges();
+
+    const qualifiers = [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('.result__qualifier'),
+    ].map((item) => item.textContent?.trim());
+    expect(qualifiers).toEqual([
+      'pestaña 1 de 2',
+      'pestaña 2 de 2',
+      'Pruebas · druse_test · public',
+      // Base y esquema iguales, como en SQLite, se dicen una vez.
+      'Tienda · main',
+    ]);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'SELECT * FROM facturas WHERE pagada',
+    );
+
+    // Se encuentra también escribiendo el nombre seguido de la ruta.
+    const input = fixture.nativeElement.querySelector('input') as HTMLInputElement;
+    input.value = 'users tienda';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    const found = (fixture.nativeElement as HTMLElement).querySelectorAll('.result');
+    expect(found).toHaveLength(1);
+    expect(found[0].querySelector('.result__qualifier')?.textContent).toContain('Tienda');
   });
 
   /** El comentario de cabecera explica, pero no distingue un fragmento de otro. */

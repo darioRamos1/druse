@@ -88,11 +88,41 @@
                 {{ 'reports.export.pdf' | t }}
               </button>
             }
-            <p class="menu__hint">
-              {{
-                (anyActive() ? 'reports.export.withFilters' : 'reports.export.noFiltersHint') | t
-              }}
-            </p>
+            <!-- Lo que llevará el archivo, antes de elegir: qué páginas y con qué recorte. -->
+            <div class="menu__summary" role="note">
+              <p>
+                {{
+                  pages().length > 1
+                    ? ('reports.export.summaryPages'
+                      | t: { name: page().name, count: pages().length })
+                    : ('reports.export.summaryPage' | t: { name: page().name })
+                }}
+              </p>
+              <!-- De cuándo son los datos, y cómo traer otros antes de exportar. -->
+              @if (dataSpan(); as span) {
+                <p>
+                  <strong>{{
+                    span.oldest === span.newest
+                      ? ('reports.data.from' | t: { date: when(span.oldest) })
+                      : ('reports.export.dataSpan'
+                        | t: { oldest: when(span.oldest), newest: when(span.newest) })
+                  }}</strong>
+                </p>
+                <p>{{ 'reports.export.refreshFirst' | t }}</p>
+              }
+              @if (exportFilters().length > 0) {
+                <p>{{ 'reports.export.withFilters' | t }}</p>
+                <ul>
+                  @for (filter of exportFilters(); track $index) {
+                    <li>
+                      <strong>{{ filter.label }}</strong>: {{ filter.value }}
+                    </li>
+                  }
+                </ul>
+              } @else {
+                <p>{{ 'reports.export.noFiltersHint' | t }}</p>
+              }
+            </div>
           </div>
         }
       </div>
@@ -464,7 +494,30 @@
 
 @if (editing() && inspectorOpen()) {
   <aside class="inspector" [attr.aria-label]="'reports.inspector.label' | t">
-    <fieldset class="section section--first">
+    <!-- Dónde se está: el inspector junta ajustes de tres niveles, y cada paso
+         lleva a su sección. El último es el nivel de lo seleccionado. -->
+    <nav class="trail" [attr.aria-label]="'reports.dashboard.trail' | t">
+      <button type="button" class="trail__step" (click)="reveal('board')">
+        {{ 'reports.dashboard.board' | t }}
+      </button>
+      <span class="trail__sep" aria-hidden="true">›</span>
+      <button
+        type="button"
+        class="trail__step"
+        [attr.aria-current]="selected() ? null : 'location'"
+        (click)="reveal('page')"
+      >
+        {{ 'reports.dashboard.trailPage' | t: { name: page().name } }}
+      </button>
+      @if (selected(); as view) {
+        <span class="trail__sep" aria-hidden="true">›</span>
+        <button type="button" class="trail__step" aria-current="location" (click)="reveal('panel')">
+          {{ 'reports.dashboard.trailPanel' | t: { name: view.title } }}
+        </button>
+      }
+    </nav>
+
+    <fieldset class="section section--first" data-section="board">
       <legend class="section__title">{{ 'reports.dashboard.board' | t }}</legend>
       <label class="field">
         <span class="field__label">{{ 'reports.dashboard.identity' | t }}</span>
@@ -517,6 +570,12 @@
         </div>
         <span class="field__hint">{{ 'reports.dashboard.boardColorHint' | t }}</span>
       </div>
+    </fieldset>
+
+    <fieldset class="section" data-section="page">
+      <legend class="section__title">
+        {{ 'reports.dashboard.trailPage' | t: { name: page().name } }}
+      </legend>
       <label class="field">
         <span class="field__label">{{ 'reports.dashboard.pageName' | t }}</span>
         <input
@@ -532,39 +591,39 @@
           {{ 'reports.dashboard.removePage' | t }}
         </button>
       }
+
+      <label class="field">
+        <span class="field__label">{{ 'reports.dashboard.addReport' | t }}</span>
+        <select
+          #reportPicker
+          (change)="add($any($event.target).value); $any($event.target).value = ''"
+        >
+          <option value="" selected>{{ 'reports.dashboard.chooseReport' | t }}</option>
+          @for (group of catalog(); track group.dataset.id) {
+            <optgroup [label]="group.dataset.name">
+              @for (report of group.reports; track report.id) {
+                <option [value]="report.id">{{ report.name }}</option>
+              }
+            </optgroup>
+          }
+        </select>
+        @if (catalog().length === 0) {
+          <span class="field__hint">{{ 'reports.dashboard.noReports' | t }}</span>
+        }
+      </label>
+      <button
+        type="button"
+        class="link"
+        (click)="galleryOpen.set(true)"
+        [disabled]="datasets().length === 0"
+      >
+        <app-icon name="copy" [size]="11" />
+        {{ 'reports.template.addFromTemplate' | t }}
+      </button>
     </fieldset>
 
-    <label class="field">
-      <span class="field__label">{{ 'reports.dashboard.addReport' | t }}</span>
-      <select
-        #reportPicker
-        (change)="add($any($event.target).value); $any($event.target).value = ''"
-      >
-        <option value="" selected>{{ 'reports.dashboard.chooseReport' | t }}</option>
-        @for (group of catalog(); track group.dataset.id) {
-          <optgroup [label]="group.dataset.name">
-            @for (report of group.reports; track report.id) {
-              <option [value]="report.id">{{ report.name }}</option>
-            }
-          </optgroup>
-        }
-      </select>
-      @if (catalog().length === 0) {
-        <span class="field__hint">{{ 'reports.dashboard.noReports' | t }}</span>
-      }
-    </label>
-    <button
-      type="button"
-      class="link"
-      (click)="galleryOpen.set(true)"
-      [disabled]="datasets().length === 0"
-    >
-      <app-icon name="copy" [size]="11" />
-      {{ 'reports.template.addFromTemplate' | t }}
-    </button>
-
     @if (selected(); as view) {
-      <fieldset class="section">
+      <fieldset class="section" data-section="panel">
         <legend class="section__title">{{ 'reports.dashboard.selectedPanel' | t }}</legend>
         <label class="field">
           <span class="field__label">{{ 'reports.dashboard.panelTitle' | t }}</span>

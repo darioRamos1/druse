@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { comprobarTresTablas } from '../support/query-canvas';
 
 import {
   abrir,
@@ -383,14 +384,15 @@ test.describe('SQLite de punta a punta', () => {
     await page.getByRole('menuitem', { name: /Importar/ }).click();
 
     const dialogo = page.locator('app-import-dialog');
-    const importar = dialogo.getByRole('button', { name: 'Importar', exact: true });
+    // El botón dice cuántas filas y dónde en cuanto hay revisión: se busca por empezar así.
+    const importar = dialogo.getByRole('button', { name: /^Importar/ });
     await dialogo.locator('input[type=file]').setInputFiles({
       name: 'clientes.csv',
       mimeType: 'text/csv',
       buffer: Buffer.from('id,nombre,email,nit\n99,Ana importada,importada@ejemplo.test,999\n'),
     });
     await expect(importar).toBeDisabled();
-    await dialogo.getByRole('button', { name: 'Ver qué va a pasar', exact: true }).click();
+    await dialogo.getByRole('button', { name: 'Revisar columnas', exact: true }).click();
     await expect(dialogo.locator('.preview')).toBeVisible();
     await expect(importar).toBeEnabled();
 
@@ -401,7 +403,7 @@ test.describe('SQLite de punta a punta', () => {
       mkdirSync(BARRIDO, { recursive: true });
       await dialogo.locator('.dialog').screenshot({ path: join(BARRIDO, 'importacion-pendiente-de-analizar.png') });
     }
-    await dialogo.getByRole('button', { name: 'Ver qué va a pasar', exact: true }).click();
+    await dialogo.getByRole('button', { name: 'Revisar columnas', exact: true }).click();
     await expect(importar).toBeEnabled();
 
     if (process.env['DRUSE_BARRIDO']) {
@@ -591,6 +593,20 @@ test.describe('SQLite de punta a punta', () => {
       await page.screenshot({
         path: join(BARRIDO, 'query-builder-narrow.png'),
       });
+    }
+  });
+
+  test('el lienzo permite elegir la referencia entre tres tablas', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await abrir(page);
+    await hastaLasTablas(page);
+    await menuDeNodo(page, 'pedidos');
+    await page.getByRole('menuitem', { name: 'Componer consulta', exact: true }).click();
+    const builder = page.locator('app-query-builder');
+    await comprobarTresTablas(page, builder, 'clientes');
+    if (process.env['DRUSE_BARRIDO_DIR']) {
+      mkdirSync(BARRIDO, { recursive: true });
+      await page.screenshot({ path: join(BARRIDO, 'query-builder-three-tables.png') });
     }
   });
 
@@ -1093,7 +1109,7 @@ test.describe('SQLite de punta a punta', () => {
 
     await page
       .locator('app-editor-toolbar')
-      .getByRole('button', { name: 'Ejecutar', exact: true })
+      .getByRole('button', { name: 'Ejecutar todo', exact: true })
       .click();
 
     await respuesta;

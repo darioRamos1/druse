@@ -110,6 +110,11 @@ export class DiagramPanel {
 
   /** Ver los datos de una tabla del diagrama. */
   readonly openData = output<DatabaseObject>();
+  /** Componer una consulta con la tabla marcada y sus vecinas por clave. */
+  readonly composeQuery = output<{
+    readonly table: DatabaseObject;
+    readonly related: readonly DatabaseObject[];
+  }>();
 
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);

@@ -250,4 +250,47 @@ public sealed class BackupArchiveTests : IDisposable
         Assert.Equal(2, entries.Count);
         Assert.All(entries, entry => Assert.IsType<BackupStatement>(entry));
     }
+
+    private static string Header(string engine, string origin) =>
+        "-- Respaldo generado por Druse\n-- Formato: 2\n-- Fecha: 2026-08-17 14:00:00Z\n" +
+        $"-- Motor: {engine}\n-- Origen: {origin}\n" +
+        "-- Contenido: 2 tablas, 1 con datos, 41 filas\n-- Resultado: Completed\n\n" +
+        "CREATE TABLE pedidos (id int);\n";
+
+    /// <summary>
+    /// El «Contenido» del encabezado vuelve al leer: sin él el diálogo de
+    /// restaurar decía «0 tablas · 0 filas» de cualquier respaldo de archivo único.
+    /// </summary>
+    [Fact]
+    public async Task UnArchivoSuelto_RecuperaLasCuentasDelContenido()
+    {
+        var path = Write("respaldo.sql", Header("PostgreSql 18.0", "srv-prod/ventas"));
+
+        using var archive = new BackupArchiveFactory().Open(path);
+        var manifest = await archive.ReadManifestAsync(default);
+
+        Assert.NotNull(manifest);
+        Assert.Equal(2, manifest.Tables);
+        Assert.Equal(1, manifest.TablesWithData);
+        Assert.Equal(41, manifest.Rows);
+        Assert.Equal("srv-prod", manifest.Server);
+        Assert.Equal("ventas", manifest.Database);
+    }
+
+    /// <summary>
+    /// En SQLite la «base» es la ruta del archivo: no se corta por las barras
+    /// invertidas, que acortarla es cosa de quien la presenta.
+    /// </summary>
+    [Fact]
+    public async Task UnOrigenDeSqlite_ConservaLaRutaDeWindowsEntera()
+    {
+        var path = Write("respaldo.sql", Header("Sqlite 3.46", "/C:\\datos\\ventas.db"));
+
+        using var archive = new BackupArchiveFactory().Open(path);
+        var manifest = await archive.ReadManifestAsync(default);
+
+        Assert.NotNull(manifest);
+        Assert.Equal("C:\\datos\\ventas.db", manifest.Database);
+        Assert.Null(manifest.Server);
+    }
 }

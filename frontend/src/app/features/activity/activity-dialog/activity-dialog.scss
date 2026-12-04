@@ -75,6 +75,21 @@ h3 {
 .job--attention {
   border-left: 3px solid var(--dr-warning);
 }
+// El trabajo por el que se abrió Actividad desde su asistente.
+.job--focused {
+  border-color: var(--dr-accent-line-strong);
+  box-shadow: 0 0 0 1px var(--dr-accent-line-strong);
+}
+.job__mark {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--dr-accent-tint);
+  color: var(--dr-accent);
+  font-size: 11px;
+  font-weight: 600;
+  vertical-align: middle;
+}
 .job__head {
   display: flex;
   justify-content: space-between;

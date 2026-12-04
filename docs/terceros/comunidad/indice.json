@@ -1,7 +1,7 @@
 {
   "esquema": 1,
-  "generado": "2026-10-28",
-  "alcance": "Catálogo de avisos por versión: 61 fichas. Conserva las recopilaciones históricas e incorpora las versiones exactas de Comunidad actualizadas el 28 de octubre de 2026. No es aprobación de redistribución ni de SignPath.",
+  "generado": "2026-12-04",
+  "alcance": "Catálogo de avisos por versión: 64 fichas. Conserva las recopilaciones históricas e incorpora las versiones exactas de Comunidad actualizadas el 28 de octubre y el 4 de diciembre de 2026. No es aprobación de redistribución ni de SignPath.",
   "depsSha256": "dd2465db0407bb70a0ec2f06d413d2a5fd1f03437944884b3f7db372904e1348",
   "limites": [
     "Recopilación de textos originales; no demuestra cubrir cada obligación o archivo de terceros.",
@@ -1823,6 +1823,96 @@
         "url": "https://github.com/ericsink/SQLitePCL.raw/blob/0873d14f6dcb3a8537444679468499ab9f5a782a/version_stamp/version_stamp.cs",
         "gitBlob": "2965df80a04eb0aaf0f606159f29739ff5e03665"
       }
+    },
+    {
+      "componente": "Microsoft.AspNetCore.OpenApi",
+      "version": "10.0.15",
+      "licenciaDeclarada": "MIT",
+      "procedencia": "Nuspec y archivo nupkg de la versión exacta; textos del commit declarado por nuspec.",
+      "repositorio": "https://github.com/dotnet/dotnet",
+      "commit": "8e0f8ed2312954727f8919d7d1c2f78b483b4ee7",
+      "etiqueta": null,
+      "nuspecSha256": "33c2c386a19aa53fb04d810293088a49239dc0bbd08b416d0ce086de7cf037be",
+      "nupkgSha256": "021c0bc50f3e877cf8ffd5d3bba0666950584406f69190d8735e43169c21fce9",
+      "nupkgUrl": "https://api.nuget.org/v3-flatcontainer/microsoft.aspnetcore.openapi/10.0.15/microsoft.aspnetcore.openapi.10.0.15.nupkg",
+      "evidenciaDll": null,
+      "documentos": [
+        {
+          "archivo": "fuentes/microsoft.aspnetcore.app.runtime-6f3d800f/THIRD-PARTY-NOTICES.TXT",
+          "sha256": "307d014f65d8482314f1400ddeae7a0cbabb96c2207bcc77f6233cc10588e5d9",
+          "origen": "THIRD-PARTY-NOTICES.TXT",
+          "url": "https://www.nuget.org/packages/Microsoft.AspNetCore.OpenApi/10.0.15",
+          "gitBlob": null
+        },
+        {
+          "archivo": "fuentes/aspnetcore-f7d90799/LICENSE.txt",
+          "sha256": "cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310",
+          "origen": "src/aspnetcore/LICENSE.txt",
+          "url": "https://github.com/dotnet/dotnet/blob/8e0f8ed2312954727f8919d7d1c2f78b483b4ee7/src/aspnetcore/LICENSE.txt",
+          "gitBlob": "984713a49622a96da110443c15477613bc12656b"
+        },
+        {
+          "archivo": "fuentes/aspnetcore-f7d90799/THIRD-PARTY-NOTICES.txt",
+          "sha256": "52af3d603b6d069e635f8afd08ec44ec01559255b5f3afd161ae9e6fe7e7aa54",
+          "origen": "src/aspnetcore/THIRD-PARTY-NOTICES.txt",
+          "url": "https://github.com/dotnet/dotnet/blob/8e0f8ed2312954727f8919d7d1c2f78b483b4ee7/src/aspnetcore/THIRD-PARTY-NOTICES.txt",
+          "gitBlob": "484f2d5485153f66280acb8646f1e019a58b069c"
+        }
+      ],
+      "estado": "TEXTOS RECOPILADOS; REVISION PENDIENTE"
+    },
+    {
+      "componente": "Microsoft.OpenApi",
+      "version": "2.13.1",
+      "licenciaDeclarada": "MIT",
+      "procedencia": "Nuspec y archivo nupkg de la versión exacta; textos del commit declarado por nuspec.",
+      "repositorio": "https://github.com/Microsoft/OpenAPI.NET",
+      "commit": "4f8fab22d4e1ede65229dfbfc07754891b2550bb",
+      "etiqueta": null,
+      "nuspecSha256": "0e22abe59629dbf68bbdcfe39ff3a2254a02fd560fa8ed8d416dca615e1c48e7",
+      "nupkgSha256": "94d2d327f32b67db7d027428f7d3e501cba2870cf70838625b863044b6318b87",
+      "nupkgUrl": "https://api.nuget.org/v3-flatcontainer/microsoft.openapi/2.13.1/microsoft.openapi.2.13.1.nupkg",
+      "evidenciaDll": null,
+      "documentos": [
+        {
+          "archivo": "fuentes/openapi.net-99fc3f83/LICENSE",
+          "sha256": "5d177f23ecfeb0ea8e050b6a5a16355e1ae9a0b286436ca8f83ed08b3795be6b",
+          "origen": "LICENSE",
+          "url": "https://github.com/Microsoft/OpenAPI.NET/blob/4f8fab22d4e1ede65229dfbfc07754891b2550bb/LICENSE",
+          "gitBlob": "017b9885a46ad4c7f4367ad2949fb66fb56f977f"
+        }
+      ],
+      "estado": "TEXTOS RECOPILADOS; REVISION PENDIENTE"
+    },
+    {
+      "componente": "SSH.NET",
+      "version": "2026.0.1",
+      "licenciaDeclarada": "MIT",
+      "procedencia": "Nuspec y archivo nupkg de la versión exacta; textos del commit declarado por nuspec.",
+      "repositorio": "https://github.com/sshnet/SSH.NET",
+      "commit": "eaa52dba9555ca1ce57972557277c46733987dc5",
+      "etiqueta": null,
+      "nuspecSha256": "b29b41912461616d061f3d8adbc8d73aafa2e837aab2a3dfea35e16c473ca72d",
+      "nupkgSha256": "c933c4e0163cd7d78960796fcf27b5908cf2feb05fd95ccfd9d3cc37334a5b2b",
+      "nupkgUrl": "https://api.nuget.org/v3-flatcontainer/ssh.net/2026.0.1/ssh.net.2026.0.1.nupkg",
+      "evidenciaDll": null,
+      "documentos": [
+        {
+          "archivo": "fuentes/ssh.net-7b2fd3db/LICENSE",
+          "sha256": "84c79a38515de2833a7c353395e04056c0cbd77545d450fe216d569e1570b78e",
+          "origen": "LICENSE",
+          "url": "https://github.com/sshnet/SSH.NET/blob/eaa52dba9555ca1ce57972557277c46733987dc5/LICENSE",
+          "gitBlob": "f2aef4f38b516e48c51f0f5f77bead6a7ab69d3b"
+        },
+        {
+          "archivo": "fuentes/ssh.net-7b2fd3db/THIRD-PARTY-NOTICES.TXT",
+          "sha256": "9ce436c5811f18ba3deb9442dacdbad4fada7923cba5a582a4250a5e4b195426",
+          "origen": "THIRD-PARTY-NOTICES.TXT",
+          "url": "https://github.com/sshnet/SSH.NET/blob/eaa52dba9555ca1ce57972557277c46733987dc5/THIRD-PARTY-NOTICES.TXT",
+          "gitBlob": "5f75d165089774209f52afebd2212796f3378b03"
+        }
+      ],
+      "estado": "TEXTOS RECOPILADOS; REVISION PENDIENTE"
     }
   ],
   "catalogosOrigen": [
@@ -1863,6 +1953,16 @@
       ],
       "depsSha256": "f8b400131b163619fc04e8be1403332a2840e8ad95e1449f9bde223277443987",
       "alcance": "Grafo Comunidad autocontenido de Windows x64. Textos de paquetes exactos y commits de origen; SQLitePCLRaw 2.1.13 se vincula por versión de su generador, no por commit declarado en nuspec."
+    },
+    {
+      "fecha": "2026-12-04",
+      "paquetes": [
+        "Microsoft.AspNetCore.OpenApi/10.0.15",
+        "Microsoft.OpenApi/2.13.1",
+        "SSH.NET/2026.0.1"
+      ],
+      "depsSha256": "8731ae5a5889b9f24b96c40fef7ffcc9c5a1cd5a1f39c0801759122bec62dafc",
+      "alcance": "Subidas de parche del grafo Comunidad autocontenido de Windows x64. Textos de paquetes exactos y commits declarados por nuspec; los textos coinciden byte a byte con archivos ya conservados."
     }
   ]
 }

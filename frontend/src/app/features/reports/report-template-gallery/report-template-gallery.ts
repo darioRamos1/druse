@@ -38,6 +38,7 @@ import {
   goalStarter,
   missingFields,
   parseTemplate,
+  templateThumbnail,
   proposeAssignment,
   templateFileName,
 } from '../report-template-model';
@@ -310,6 +311,8 @@ export class ReportTemplateGallery implements AfterViewInit, OnDestroy {
   protected scopeLabel(scope: ReportTemplateScope): string {
     return this._i18n.t(`reports.template.scope.${scope}`);
   }
+
+  protected readonly thumbnail = templateThumbnail;
 
   protected summary(document: TemplateDocument): string {
     const panels =

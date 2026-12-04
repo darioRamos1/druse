@@ -28,23 +28,24 @@
         <p class="legal-intro">Crea una base de ejemplo, consulta tres ventas y exporta el resultado.
           No necesitas un servidor de bases de datos, .NET ni Node.js.</p>
         <aside class="legal-draft">
-          <p><strong>Druse Comunidad para Windows x64.</strong> Consulta la versión y las comprobaciones
-            en los enlaces de descarga. Los paquetes no tienen firma Authenticode
+          <p><strong>Sirve cualquier edición de Druse para Windows x64.</strong> SQLite viene en las tres,
+            así que puedes seguir esta guía con la que ya tengas; abajo te proponemos Comunidad.
+            Consulta la versión y las comprobaciones en los enlaces de descarga. Los paquetes no tienen firma Authenticode
             ni aprobación de SignPath; Windows puede mostrar SmartScreen.
             Usa solo los datos ficticios de esta guía.</p>
         </aside>
         <section id="instalar">
           <h2>1. Descarga e instala</h2>
           <!-- descarga-guia:inicio -->
-          <p>Descarga el <a href="https://github.com/darioRamos1/druse/releases/download/v1.3.0-beta.1/Druse-Comunidad-1.3.0-beta.1-win-x64-setup.exe">instalador de Comunidad 1.3.0-beta.1</a>
-            y <a href="https://github.com/darioRamos1/druse/releases/download/v1.3.0-beta.1/SHA256SUMS.txt">SHA256SUMS.txt</a> de la
-            <a href="https://github.com/darioRamos1/druse/releases/tag/v1.3.0-beta.1">publicación oficial</a>. Desde la carpeta de descarga, comprueba el archivo en PowerShell:</p>
-          <pre><code>Get-FileHash -LiteralPath '.\Druse-Comunidad-1.3.0-beta.1-win-x64-setup.exe' -Algorithm SHA256</code></pre>
+          <p>Descarga el <a href="https://github.com/darioRamos1/druse/releases/download/v1.28.2/Druse-1.28.2-windows-x86_64-comunidad-setup.exe">instalador de Comunidad 1.28.2</a>
+            y <a href="https://github.com/darioRamos1/druse/releases/download/v1.28.2/SHA256SUMS.txt">SHA256SUMS.txt</a> de la
+            <a href="https://github.com/darioRamos1/druse/releases/tag/v1.28.2">publicación oficial</a>. Desde la carpeta de descarga, comprueba el archivo en PowerShell:</p>
+          <pre><code>Get-FileHash -LiteralPath '.\Druse-1.28.2-windows-x86_64-comunidad-setup.exe' -Algorithm SHA256</code></pre>
           <p>El resultado debe coincidir con la entrada del instalador en <code>SHA256SUMS.txt</code>.
             Esto comprueba la integridad; no sustituye a la firma del editor.
             El instalador puede necesitar conexión para obtener Microsoft Edge WebView2.
             Si Windows o tu organización bloquean la instalación, puedes reportarlo y detener la prueba.</p>
-          <p>El portable de esta beta todavía no está disponible. Las conexiones se guardan en tu perfil de Windows.</p>
+          <p>También puedes <a href="https://github.com/darioRamos1/druse/releases/download/v1.28.2/Druse-1.28.2-windows-x86_64-comunidad-portable.zip">descargar el portable de Comunidad 1.28.2</a>, comprobar su hash, extraer todo el ZIP y abrir <code>druse.exe</code>. Requiere WebView2 ya instalado. Las conexiones se guardan en tu perfil de Windows.</p>
         <!-- descarga-guia:fin -->
         </section>
         <section id="crear">

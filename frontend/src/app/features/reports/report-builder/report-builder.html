@@ -4,7 +4,7 @@
 -->
 <div class="backdrop" (document:keydown.escape)="close()"></div>
 
-<section class="dialog" role="dialog" aria-labelledby="reports-title">
+<section class="dialog" role="dialog" aria-labelledby="reports-title" [inert]="registering()">
   <header class="head">
     <button
       type="button"
@@ -37,7 +37,10 @@
             {{ 'reports.versionStatus' | t: { version: draft().version } }}
           }
           @if (dirty()) {
-            <span class="head__dirty">{{ 'reports.unsaved' | t }}</span>
+            <!-- En la visualización conviven dos guardados: aquí se habla del conjunto. -->
+            <span class="head__dirty">{{
+              (step() === 'visual' ? 'reports.datasetUnsaved' : 'reports.unsaved') | t
+            }}</span>
           }
         </p>
         <button
@@ -54,6 +57,7 @@
           class="button button--primary"
           (click)="save()"
           [disabled]="problems().length > 0 || saving() || !dirty()"
+          [attr.title]="'reports.saveScope' | t"
         >
           <app-icon name="save" [size]="11" />
           {{ 'reports.save' | t }}
@@ -308,6 +312,7 @@
         [inspectorOpen]="inspectorOpen()"
         [columnLabel]="labelOf"
         (configure)="inspectorOpen.set(true)"
+        (closeInspector)="inspectorOpen.set(false)"
       />
     } @else {
       <!-- Centro: lo que devuelve cada fuente y lo que sale de cruzarlas. -->
@@ -318,6 +323,10 @@
             <h3 class="empty__title">{{ 'reports.empty.title' | t }}</h3>
             @if (connections().length === 0) {
               <p class="empty__text">{{ 'reports.empty.noConnections' | t }}</p>
+              <button type="button" class="button button--primary" (click)="registering.set(true)">
+                <app-icon name="plus" [size]="11" />
+                {{ 'results.welcome.create' | t }}
+              </button>
             } @else {
               <p class="empty__text">{{ 'reports.empty.text' | t }}</p>
               <button type="button" class="button button--primary" (click)="addSource()">
@@ -447,17 +456,90 @@
                       <dt>{{ 'reports.join.matched' | t }}</dt>
                       <dd>{{ count(joined.matchedRows) }}</dd>
                     </div>
+                    <!--
+                      Los contadores sin pareja abren una muestra de esas filas:
+                      saber cuántas no cruzan sirve de poco sin ver cuáles.
+                    -->
                     <div>
                       <dt>{{ 'reports.join.unmatchedLeft' | t: { alias: sources()[0].alias } }}</dt>
-                      <dd>{{ count(joined.unmatchedLeftRows) }}</dd>
+                      <dd>
+                        {{ count(joined.unmatchedLeftRows) }}
+                        @if (hasUnmatchedSample('left')) {
+                          <button
+                            type="button"
+                            class="summary__open"
+                            [attr.aria-pressed]="unmatched() === 'left'"
+                            (click)="toggleUnmatched('left')"
+                          >
+                            {{
+                              (unmatched() === 'left'
+                                ? 'reports.join.hideRows'
+                                : 'reports.join.showRows'
+                              ) | t
+                            }}
+                          </button>
+                        }
+                      </dd>
                     </div>
                     <div>
                       <dt>
                         {{ 'reports.join.unmatchedRight' | t: { alias: sources()[1].alias } }}
                       </dt>
-                      <dd>{{ count(joined.unmatchedRightRows) }}</dd>
+                      <dd>
+                        {{ count(joined.unmatchedRightRows) }}
+                        @if (hasUnmatchedSample('right')) {
+                          <button
+                            type="button"
+                            class="summary__open"
+                            [attr.aria-pressed]="unmatched() === 'right'"
+                            (click)="toggleUnmatched('right')"
+                          >
+                            {{
+                              (unmatched() === 'right'
+                                ? 'reports.join.hideRows'
+                                : 'reports.join.showRows'
+                              ) | t
+                            }}
+                          </button>
+                        }
+                      </dd>
                     </div>
                   </dl>
+                  @if (unmatchedSample(); as sample) {
+                    <section
+                      class="unmatched"
+                      [attr.aria-label]="
+                        'reports.join.unmatchedTitle'
+                          | t
+                            : {
+                                alias: sample.alias,
+                                shown: sample.rows.length,
+                                total: sample.total,
+                              }
+                      "
+                    >
+                      <p class="unmatched__title">
+                        {{
+                          'reports.join.unmatchedTitle'
+                            | t
+                              : {
+                                  alias: sample.alias,
+                                  shown: sample.rows.length,
+                                  total: sample.total,
+                                }
+                        }}
+                        <button type="button" class="button" (click)="unmatched.set(null)">
+                          {{ 'reports.join.backToCombined' | t }}
+                        </button>
+                      </p>
+                      <ng-container
+                        *ngTemplateOutlet="
+                          table;
+                          context: { columns: sample.columns, rows: sample.rows, repeated: [] }
+                        "
+                      />
+                    </section>
+                  }
                   @if (joined.isSample) {
                     <p class="banner banner--warning">{{ 'reports.join.sample' | t }}</p>
                   }
@@ -472,16 +554,18 @@
                       </p>
                     </div>
                   }
-                  <ng-container
-                    *ngTemplateOutlet="
-                      table;
-                      context: {
-                        columns: joined.columns,
-                        rows: joined.sampleRows,
-                        repeated: joined.repeatedColumns,
-                      }
-                    "
-                  />
+                  @if (!unmatchedSample()) {
+                    <ng-container
+                      *ngTemplateOutlet="
+                        table;
+                        context: {
+                          columns: joined.columns,
+                          rows: joined.sampleRows,
+                          repeated: joined.repeatedColumns,
+                        }
+                      "
+                    />
+                  }
                 }
               } @else {
                 <p class="placeholder">{{ 'reports.noPreview' | t }}</p>
@@ -519,6 +603,9 @@
             </div>
 
             @if (current(); as source) {
+              @if (!canAddSource()) {
+                <p class="field__hint">{{ 'reports.source.tablesHint' | t }}</p>
+              }
               <label class="field">
                 <span class="field__label">{{ 'reports.source.alias' | t }}</span>
                 <input
@@ -886,6 +973,16 @@
     (applied)="createFromTemplate($event)"
     (closed)="galleryOpen.set(false)"
   />
+}
+
+@defer (when registering()) {
+  @if (registering()) {
+    <app-connection-dialog
+      purpose="report"
+      (registered)="useRegistered($event)"
+      (closed)="registering.set(false)"
+    />
+  }
 }
 
 <!-- Encima de todo: el compositor de la fuente que se está editando. -->

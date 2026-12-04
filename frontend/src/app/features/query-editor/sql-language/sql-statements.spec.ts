@@ -1,4 +1,4 @@
-import { statementAt, statementsOf } from './sql-statements';
+import { statementAt, statementScope, statementsOf } from './sql-statements';
 
 /** El texto de la instrucción bajo el cursor, o nulo. */
 const enCursor = (sql: string, offset: number) => statementAt(sql, offset)?.text ?? null;
@@ -113,5 +113,27 @@ describe('la instrucción del cursor', () => {
   it('aguanta un desplazamiento fuera del texto', () => {
     expect(enCursor(guion, 9999)).toBe('SELECT 3');
     expect(enCursor(guion, -5)).toBe('SELECT 1');
+  });
+});
+
+describe('statementScope', () => {
+  const guion = 'SELECT 1;\nSELECT 2;\nSELECT 3';
+
+  it('cuenta las instrucciones y dice en cuál está el cursor', () => {
+    expect(statementScope(guion, 1, 1)).toEqual({ count: 3, current: 1 });
+    expect(statementScope(guion, 2, 4)).toEqual({ count: 3, current: 2 });
+    expect(statementScope(guion, 3, 9)).toEqual({ count: 3, current: 3 });
+  });
+
+  it('justo detrás del punto y coma sigue en la que se acaba de cerrar', () => {
+    expect(statementScope(guion, 1, 10)).toEqual({ count: 3, current: 1 });
+  });
+
+  it('con saltos de Windows cuenta igual', () => {
+    expect(statementScope('SELECT 1;\r\nSELECT 2', 2, 3)).toEqual({ count: 2, current: 2 });
+  });
+
+  it('sin nada que ejecutar, no hay ninguna', () => {
+    expect(statementScope('-- nada', 1, 3)).toEqual({ count: 0, current: 0 });
   });
 });

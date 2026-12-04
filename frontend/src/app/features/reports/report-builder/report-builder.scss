@@ -87,7 +87,7 @@
 
     &:focus-visible {
       border-color: var(--dr-accent-line-strong);
-      outline: 2px solid var(--dr-accent-line);
+      outline: 2px solid var(--dr-focus-ring);
       outline-offset: 0;
       background: var(--dr-surface-input);
     }
@@ -693,4 +693,34 @@
   .link {
     align-self: flex-start;
   }
+}
+
+// El botón que abre las filas sin pareja, dentro de su contador.
+.summary__open {
+  margin-left: 8px;
+  padding: 1px 7px;
+  border: 1px solid var(--dr-border-subtle);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--dr-accent);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+
+  &[aria-pressed='true'] {
+    border-color: var(--dr-accent-line);
+    background: var(--dr-accent-tint);
+  }
+}
+
+// La muestra de filas sin pareja ocupa el sitio de la tabla combinada.
+.unmatched__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 12px 0 8px;
+  color: var(--dr-text-secondary);
+  font-size: 12px;
 }

@@ -18,6 +18,122 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    version: '1.32.0',
+    date: '2026-12-04',
+    items: [
+      'whatsNew.v1_32_0.explainSelection',
+      'whatsNew.v1_32_0.joinTables',
+      'whatsNew.v1_32_0.countRows',
+      'whatsNew.v1_32_0.backupContents',
+    ],
+  },
+  {
+    version: '1.31.14',
+    date: '2026-12-04',
+    items: ['whatsNew.v1_31_14.settingsSearch', 'whatsNew.v1_31_14.focus'],
+  },
+  {
+    version: '1.31.13',
+    date: '2026-12-03',
+    items: [
+      'whatsNew.v1_31_13.finalRecap',
+      'whatsNew.v1_31_13.importMapping',
+      'whatsNew.v1_31_13.restoreBack',
+      'whatsNew.v1_31_13.clearerSteps',
+    ],
+  },
+  {
+    version: '1.31.12',
+    date: '2026-12-03',
+    items: [
+      'whatsNew.v1_31_12.designerSummary',
+      'whatsNew.v1_31_12.composeFromDiagram',
+      'whatsNew.v1_31_12.queryOnlyJoins',
+    ],
+  },
+  {
+    version: '1.31.11',
+    date: '2026-12-03',
+    items: [
+      'whatsNew.v1_31_11.dataMoments',
+      'whatsNew.v1_31_11.exportDataDate',
+      'whatsNew.v1_31_11.activityLink',
+    ],
+  },
+  {
+    version: '1.31.10',
+    date: '2026-12-03',
+    items: [
+      'whatsNew.v1_31_10.boardTrail',
+      'whatsNew.v1_31_10.templateThumbnails',
+      'whatsNew.v1_31_10.exportSummary',
+    ],
+  },
+  {
+    version: '1.31.9',
+    date: '2026-12-03',
+    items: ['whatsNew.v1_31_9.reportGoals', 'whatsNew.v1_31_9.reportSaving'],
+  },
+  {
+    version: '1.31.8',
+    date: '2026-12-03',
+    items: ['whatsNew.v1_31_8.unmatchedRows'],
+  },
+  {
+    version: '1.31.7',
+    date: '2026-12-03',
+    items: ['whatsNew.v1_31_7.localHint', 'whatsNew.v1_31_7.aiSends'],
+  },
+  {
+    version: '1.31.6',
+    date: '2026-12-03',
+    items: ['whatsNew.v1_31_6.exportScopes', 'whatsNew.v1_31_6.historyTarget'],
+  },
+  {
+    version: '1.31.5',
+    date: '2026-12-03',
+    items: ['whatsNew.v1_31_5.joinSelected', 'whatsNew.v1_31_5.dropTarget'],
+  },
+  {
+    version: '1.31.4',
+    date: '2026-12-03',
+    items: [
+      'whatsNew.v1_31_4.runScope',
+      'whatsNew.v1_31_4.runTarget',
+      'whatsNew.v1_31_4.procedureSummary',
+    ],
+  },
+  {
+    version: '1.31.3',
+    date: '2026-12-03',
+    items: ['whatsNew.v1_31_3.sqliteCatalog', 'whatsNew.v1_31_3.tabReturn'],
+  },
+  {
+    version: '1.31.2',
+    date: '2026-12-03',
+    items: ['whatsNew.v1_31_2.paletteGroups', 'whatsNew.v1_31_2.paletteHomonyms'],
+  },
+  {
+    version: '1.31.1',
+    date: '2026-12-03',
+    items: ['whatsNew.v1_31_1.failedField', 'whatsNew.v1_31_1.sqliteFileFirst'],
+  },
+  {
+    version: '1.31.0',
+    date: '2026-12-03',
+    items: ['whatsNew.v1_31_0.connectionSummary', 'whatsNew.v1_31_0.retryProfile'],
+  },
+  {
+    version: '1.30.0',
+    date: '2026-12-03',
+    items: ['whatsNew.v1_30_0.reportConnection', 'whatsNew.v1_30_0.sqliteReport'],
+  },
+  {
+    version: '1.29.0',
+    date: '2026-12-03',
+    items: ['whatsNew.v1_29_0.visualJoins'],
+  },
+  {
     version: '1.28.2',
     date: '2026-11-16',
     items: ['whatsNew.v1_28_2.secureUpdates'],

@@ -113,6 +113,12 @@ export class EditorToolbar {
   readonly running = input(false);
   readonly canceling = input(false);
   readonly hasSelection = input(false);
+
+  /** Instrucciones del documento; con más de una, los botones dicen cuántas. */
+  readonly statementCount = input(0);
+
+  /** Posición, desde 1, de la instrucción del cursor; 0 si no se sabe. */
+  readonly currentStatement = input(0);
   readonly maximized = input(false);
   readonly toggleMaximize = output<void>();
   /** Hay una conexión abierta contra la que ejecutar. */
@@ -405,8 +411,37 @@ export class EditorToolbar {
    * dejaba «druse_test.p…», que gasta el mismo sitio para decir menos: el
    * esquema casi siempre es el de siempre y la base es la que hay que mirar
    * antes de pulsar Ejecutar.
+   *
+   * Se parte de la base de la pestaña y no del primer punto: en SQLite el
+   * contexto es el nombre del archivo, `ventas.db`, y cortar por el punto
+   * dejaba `ventas`; la base, a su vez, es la ruta entera.
    */
-  protected readonly contextDatabase = computed(() => this.context().split('.')[0]);
+  protected readonly contextDatabase = computed(() => {
+    const context = this.context();
+    const database = this.database();
+
+    if (database && (context === database || context.startsWith(`${database}.`))) {
+      return database;
+    }
+
+    return database ? context : context.split('.')[0];
+  });
+
+  /**
+   * Dónde cae lo que se ejecute, para el título de los botones: conexión,
+   * base y, si es el caso, que es producción.
+   *
+   * Es lo que se lee al pasar el ratón por «Ejecutar», justo antes de pulsarlo;
+   * el chip lo dice al lado, pero quien mira el botón no siempre mira el chip.
+   */
+  protected readonly target = computed(() => {
+    const active = this.connection();
+    const where = active ? `${active.name} · ${this.context()}` : this.context();
+
+    return active?.environment === 'production'
+      ? this._i18n.t('toolbar.targetProduction', { target: where })
+      : where;
+  });
 
   /** La conexión de la pestaña, para escribirla en el chip. */
   protected readonly connection = computed(

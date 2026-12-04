@@ -15,10 +15,12 @@ import {
 } from '@angular/core';
 
 import { ExportFormat, SavedSnippet } from '../../core/application-gateway/application-gateway';
+import { ActivityRequestService } from '../../core/jobs/activity-request.service';
 import { RunningJobsService } from '../../core/jobs/running-jobs.service';
 import { shortcutFor } from '../../core/shortcuts/shortcuts';
 import { SnippetStore } from '../../core/snippets/snippet.store';
 import { SplashScreen } from '../../core/startup/splash-screen';
+import { rememberFocus } from '../../shared/a11y/remember-focus';
 import { ThemeName, ThemeService } from '../../core/theme/theme.service';
 import { UpdateService } from '../../core/update/update.service';
 import {
@@ -57,6 +59,7 @@ import { ReportBuilder } from '../../features/reports/report-builder/report-buil
 import { ProcedureRunner } from '../../features/query-builder/procedure-runner/procedure-runner';
 import { QueryBuilder } from '../../features/query-builder/query-builder/query-builder';
 import { buildSelect } from '../../features/query-editor/sql-language/sql-writer';
+import { statementScope } from '../../features/query-editor/sql-language/sql-statements';
 import { ResultsPanel } from '../../features/query-results/results-panel/results-panel';
 import {
   CellEdit,
@@ -79,11 +82,12 @@ import { ShortcutsSheet } from '../shortcuts-sheet/shortcuts-sheet';
 import { AiPanel } from '../../features/ai/ai-panel/ai-panel';
 import { sqlitePlan } from '../../core/ai/ai-plans';
 import { AiPlanAttachment } from '../../shared/models/ai';
-import { AiErrorAttachment } from '../../shared/models/ai';
+import { AiErrorAttachment, AiSelectionAttachment } from '../../shared/models/ai';
 import { AiRowsRequest } from '../../core/ai/ai-rows';
 import { AiProviderDialog } from '../../features/ai/ai-provider-dialog/ai-provider-dialog';
 import { AiStore } from '../../core/ai/ai-store';
 import { resolveAiDatabase } from '../../core/ai/ai-context';
+import { fileNameOf } from '../../shared/util/file-name';
 
 /** Límites de arrastre de los paneles, en píxeles. */
 const SIDEBAR_MIN = 200;
@@ -177,6 +181,7 @@ export class AppShell {
   protected readonly settingsOpen = signal(false);
   protected readonly settingsSection = signal<SettingsSection>('appearance');
   protected readonly activityOpen = signal(false);
+  private readonly _activityRequests = inject(ActivityRequestService);
 
   // --- Asistente -------------------------------------------------------------
   private readonly _ai = inject(AiStore);
@@ -185,6 +190,7 @@ export class AppShell {
   protected readonly aiProvidersOpen = signal(false);
   protected readonly aiTableRequest = signal<DatabaseObject | null>(null);
   protected readonly aiErrorRequest = signal<AiErrorAttachment | null>(null);
+  protected readonly aiSelectionRequest = signal<AiSelectionAttachment | null>(null);
   protected readonly aiRowsRequest = signal<AiRowsRequest | null>(null);
   protected readonly aiPlanRequest = signal<AiPlanAttachment | null>(null);
   protected readonly analyzablePlan = computed(() => {
@@ -273,6 +279,12 @@ export class AppShell {
     };
   });
 
+  /** «Ver en el editor», desde el error de Resultados. */
+  protected revealExecutionError(): void {
+    if (this.maximizedPanel() === 'results') this.togglePanel('results');
+    this._editor()?.revealExecutionError();
+  }
+
   protected explainQueryError(executionId: string): void {
     const attachment = this.explainableError();
     if (!attachment || attachment.error.executionId !== executionId) return;
@@ -280,6 +292,50 @@ export class AppShell {
     this.aiErrorRequest.set({ source: { ...attachment.source }, error: { ...attachment.error } });
     this.aiOpen.set(true);
     void this._ai.refresh();
+  }
+
+  /**
+   * «Explicar selección»: el asistente recibe solo el texto marcado.
+   *
+   * Se toma la selección y no `activeFragment()`, que sin selección devolvería
+   * la instrucción del cursor: quien no marcó nada no ha elegido qué contar.
+   */
+  protected explainSelection(): void {
+    const selection = this._selection;
+    if (!selection.hasSelection || !selection.text.trim()) return;
+    const source = this.aiContext().source;
+    // Cada clic es una elección nueva, incluso para el mismo fragmento.
+    this.aiSelectionRequest.set({ source: { ...source }, sql: selection.text });
+    this.aiOpen.set(true);
+    void this._ai.refresh();
+  }
+
+  /**
+   * Del asistente al compositor visual: unir tablas sin IA. Si ya se habían
+   * elegido tablas en la conversación, el compositor arranca con ellas.
+   */
+  protected composeFromAssistant(tables: readonly DatabaseObject[]): void {
+    const connectionId = this.aiContext().source.connectionId;
+    const [first, ...related] = tables.filter((table) => table.kind === 'table');
+    if (!connectionId || !first) {
+      this._store.notify(this._i18n.t('ai.join.pickInExplorer'));
+      return;
+    }
+    this.openBuilder(
+      {
+        id: `ai-compose:${connectionId}:${first.id}`,
+        label: first.name,
+        kind: 'table',
+        depth: 0,
+        expandable: false,
+        expanded: false,
+        loading: false,
+        source: first,
+        connectionId,
+      },
+      null,
+      related,
+    );
   }
 
   /**
@@ -337,10 +393,23 @@ export class AppShell {
     }
   }
 
+  /** Quién tenía el foco cuando se abrió el asistente, para devolvérselo al cerrar. */
+  private _assistantFocus: { restore(): void } | null = null;
+
   protected closeAssistant(): void {
     this.aiOpen.set(false);
     this.aiTableRequest.set(null);
-    this.host.nativeElement.querySelector<HTMLButtonElement>('app-top-bar .assistant')?.focus();
+
+    // Al cerrar, el foco vuelve a quien abrió el asistente; si ya no existe
+    // (una opción de menú que desapareció), al botón de la barra superior.
+    const volver =
+      this._assistantFocus ??
+      rememberFocus(() =>
+        this.host.nativeElement.querySelector<HTMLButtonElement>('app-top-bar .assistant'),
+      );
+
+    this._assistantFocus = null;
+    volver.restore();
   }
 
   protected async addTableToChat(node: ExplorerNode): Promise<void> {
@@ -596,7 +665,12 @@ export class AppShell {
         return;
 
       case 'focus-editor':
-        if ((event.target as HTMLElement | null)?.closest?.('.ai, .ai-resize')) {
+        // El botón «Asistente» de la barra también cuenta como «dentro»: con el
+        // panel abierto, Escape sobre él lo cierra en vez de saltar al editor.
+        if (
+          this.aiOpen() &&
+          (event.target as HTMLElement | null)?.closest?.('.ai, .ai-resize, app-top-bar .assistant')
+        ) {
           event.preventDefault();
           this.closeAssistant();
           return;
@@ -920,10 +994,48 @@ export class AppShell {
   private readonly _composed = inject(ComposedQueries);
   private readonly _i18n = inject(I18nService);
 
-  protected openBuilder(node: ExplorerNode, state: unknown = null): void {
+  /** Tablas que el compositor une al abrirse; las pone el diagrama. */
+  protected readonly builderJoins = signal<readonly DatabaseObject[]>([]);
+
+  /** El nombre con que el usuario reconoce una conexión, para los resúmenes. */
+  protected connectionNameOf(connectionId: string): string {
+    return (
+      this._store.connections().find((connection) => connection.id === connectionId)?.name ?? ''
+    );
+  }
+
+  protected openBuilder(
+    node: ExplorerNode,
+    state: unknown = null,
+    joins: readonly DatabaseObject[] = [],
+  ): void {
     this.prepareOverlay();
     this.builderState.set(state);
+    this.builderJoins.set(joins);
     this.builderTarget.set(node);
+  }
+
+  /**
+   * Del diagrama al compositor: la tabla marcada y sus vecinas por clave, ya
+   * unidas. El diagrama se cierra, como al abrir los datos de una tabla, porque
+   * el compositor ocupa el mismo sitio.
+   */
+  protected composeFromDiagram(request: {
+    readonly table: DatabaseObject;
+    readonly related: readonly DatabaseObject[];
+  }): void {
+    const target = this.diagramTarget();
+
+    if (!target) {
+      return;
+    }
+
+    this.diagramTarget.set(null);
+    this.openBuilder(
+      { ...target, kind: 'table', label: request.table.name, source: request.table },
+      null,
+      request.related,
+    );
   }
 
   /** Recuerda lo que el compositor mandó al editor, para poder reabrirlo. */
@@ -955,6 +1067,7 @@ export class AppShell {
   protected closeBuilder(): void {
     this.builderTarget.set(null);
     this.builderState.set(null);
+    this.builderJoins.set([]);
   }
 
   /**
@@ -1115,6 +1228,14 @@ export class AppShell {
     }
 
     const database = this._store.activeTab()?.database ?? session.database;
+
+    // En SQLite la sesión llama a la base por la ruta del archivo, y en el chip
+    // se quedaba en «C:\Users\…» recortado: lo que distingue un archivo de otro
+    // es su nombre. Su esquema es siempre `main`, que no añade nada.
+    if (this.activeEngine() === 'sqlite') {
+      return fileNameOf(database);
+    }
+
     const schemas = this._store.schemaIndex().schemas;
     const only = schemas.length === 1 ? schemas[0] : null;
 
@@ -1124,6 +1245,11 @@ export class AppShell {
   // --- Estado del editor -----------------------------------------------------
   protected readonly cursor = signal<CursorPosition>({ line: 1, column: 1 });
   protected readonly hasSelection = signal(false);
+
+  /** Cuántas instrucciones hay y en cuál está el cursor, para nombrar el alcance. */
+  protected readonly statements = computed(() =>
+    statementScope(this.sql(), this.cursor().line, this.cursor().column),
+  );
 
   /** Motor de la conexión activa; decide el dialecto del editor. */
   protected readonly activeEngine = computed<DatabaseEngine>(
@@ -1313,12 +1439,24 @@ export class AppShell {
     }
   }
 
+  protected closeActivity(): void {
+    this.activityOpen.set(false);
+    this._activityRequests.clear();
+  }
+
   constructor() {
     afterNextRender(() => {
       this.observePanelSpace();
       this.observeSidePanelSpace();
     });
     void this.startup();
+
+    // Un asistente pide ver su trabajo en Actividad: se abre con él marcado.
+    effect(() => {
+      if (this._activityRequests.requests() > 0) {
+        untracked(() => this.activityOpen.set(true));
+      }
+    });
 
     let tabId = this._store.activeTab()?.id;
     effect(() => {
@@ -1329,6 +1467,21 @@ export class AppShell {
         this.executionError.set(null);
         untracked(() => this.revealPanel('editor'));
       }
+    });
+
+    // Se apunta el foco al abrir el asistente, antes de que él mismo lo tome:
+    // se abre desde varios sitios (barra, menú de tabla, error) y todos deben
+    // poder volver a donde estaban al cerrarlo.
+    let asistenteAbierto = false;
+    effect(() => {
+      const abierto = this.aiOpen();
+
+      if (abierto && !asistenteAbierto) {
+        this._assistantFocus = rememberFocus(() =>
+          this.host.nativeElement.querySelector<HTMLButtonElement>('app-top-bar .assistant'),
+        );
+      }
+      asistenteAbierto = abierto;
     });
 
     // Solo al iniciar una ejecución: se puede ampliar el editor de nuevo mientras espera.
@@ -1644,6 +1797,17 @@ export class AppShell {
   }
 
   // --- Pestañas --------------------------------------------------------------
+  /**
+   * Vuelve a una pestaña elegida en la paleta, con el cursor en su editor.
+   *
+   * El foco se da tras pintar: antes, la paleta todavía está en pantalla y el
+   * editor no ha cambiado de pestaña, y el foco se perdía al retirarla.
+   */
+  protected selectTabFromPalette(id: string): void {
+    this.selectTab(id);
+    afterNextRender(() => this.focusEditor(), { injector: this.injector });
+  }
+
   protected selectTab(id: string): void {
     if (this._store.selectTab(id)) {
       this.executionError.set(null);

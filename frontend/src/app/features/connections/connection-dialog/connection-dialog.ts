@@ -1,5 +1,6 @@
 import {
   ChangeDetectionStrategy,
+  ElementRef,
   Component,
   computed,
   effect,
@@ -7,14 +8,17 @@ import {
   input,
   output,
   signal,
+  untracked,
 } from '@angular/core';
 
 import { I18nService } from '../../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../../core/i18n/translate.pipe';
+import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 
 import { DesktopHost } from '../../../core/application-gateway/desktop-host';
 import { WorkspaceStore } from '../../../core/workspace/workspace-store';
+import { FailedField, failedField } from './connection-error-field';
 import {
   AuthenticationMode,
   ConnectionEnvironment,
@@ -38,6 +42,7 @@ import {
 import { Icon } from '../../../shared/ui/icon/icon';
 import { DialogFocus } from '../../../shared/a11y/dialog-focus';
 import { DialogBackdrop } from '../../../shared/a11y/dialog-backdrop';
+import { fileNameOf } from '../../../shared/util/file-name';
 
 /**
  * Un motor tal y como se ofrece en el formulario.
@@ -82,6 +87,7 @@ type ConnectionField =
   | 'port'
   | 'database'
   | 'username'
+  | 'password'
   | 'informixServer'
   | 'sshHost'
   | 'sshPort'
@@ -199,7 +205,15 @@ const ENVIRONMENTS: readonly EnvironmentOption[] = [
 @Component({
   selector: 'app-connection-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DialogBackdrop, DialogFocus, FormsModule, EngineBadge, Icon, TranslatePipe],
+  imports: [
+    DialogBackdrop,
+    DialogFocus,
+    FormsModule,
+    EngineBadge,
+    Icon,
+    NgTemplateOutlet,
+    TranslatePipe,
+  ],
   templateUrl: './connection-dialog.html',
   styleUrl: './connection-dialog.scss',
 })
@@ -207,6 +221,7 @@ export class ConnectionDialog {
   private readonly _store = inject(WorkspaceStore);
   private readonly _i18n = inject(I18nService);
   private readonly _desktop = inject(DesktopHost);
+  private readonly _host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   /**
    * Perfil que se está editando, o `null` para crear uno nuevo.
@@ -217,11 +232,12 @@ export class ConnectionDialog {
   readonly connection = input<SavedConnection | null>(null);
 
   /** Editar solo guarda; pedir una contraseña pendiente permite abrir la sesión. */
-  readonly purpose = input<'edit' | 'connect'>('edit');
+  readonly purpose = input<'edit' | 'connect' | 'report'>('edit');
   readonly activateSession = input(true);
 
   readonly closed = output<void>();
   readonly connected = output<void>();
+  readonly registered = output<SavedConnection>();
 
   /** Está editando un perfil que ya existía. */
   protected readonly editing = computed(() => this.connection() !== null);
@@ -445,7 +461,97 @@ export class ConnectionDialog {
   /** Guardando los cambios de un perfil existente. */
   protected readonly saving = signal(false);
 
+  /**
+   * El perfil nuevo que ya se guardó en un intento de conectar que falló.
+   *
+   * Conectar guarda antes de abrir la sesión para no perder lo escrito. Sin
+   * recordarlo, corregir la contraseña y volver a pulsar «Conectar» guardaba un
+   * segundo perfil idéntico y dejaba el primero en la lista con el error.
+   */
+  private readonly persistedId = signal<string | null>(null);
+
+  /**
+   * Adónde se va a conectar, en una línea junto al botón.
+   *
+   * Motor, servidor y base quedan repartidos por el formulario y parte de él se
+   * pliega; aquí se leen juntos justo antes de decidir.
+   */
+  protected readonly destination = computed(() => {
+    const t = (key: string, params?: Record<string, string>) => this._i18n.t(key, params);
+    const database = this.database().trim();
+
+    if (this.esArchivo()) {
+      return t('connection.summary.destination', {
+        target: database || t('connection.summary.noFile'),
+      });
+    }
+
+    const port = this.port();
+    let server = this.host().trim() + (port ? `:${port}` : '');
+    if (this.usaSqli() && this.informixServer().trim()) {
+      server = `${server} (${this.informixServer().trim()})`;
+    }
+    let target = `${server} · ${database || t('connection.summary.firstDatabase')}`;
+    if (this.sshEnabled() && this.sshHost().trim()) {
+      target = t('connection.summary.viaSsh', { target, ssh: this.sshHost().trim() });
+    }
+    return t('connection.summary.destination', { target });
+  });
+
+  /**
+   * Qué quedará guardado al pulsar el botón principal.
+   *
+   * La casilla de guardar, la de la contraseña y el almacén del sistema deciden
+   * juntos; leerlo en una frase evita descubrir al reabrir Druse que la
+   * contraseña no se guardó o que el perfil no existe.
+   */
+  protected readonly savePlan = computed<string | null>(() => {
+    if (this.connectingSaved()) return null;
+    const t = (key: string, params?: Record<string, string>) => this._i18n.t(key, params);
+    const name = this.name().trim() || this.namePlaceholder();
+
+    if (this.editing()) return t('connection.summary.update', { name });
+    if (!this.save()) return t('connection.summary.notSaved');
+    if (!this.pideIdentidad() || this.usesWindowsAuth()) {
+      return t('connection.summary.saved', { name });
+    }
+    const store = this.secretStore();
+    if (this.storePassword() && store?.available) {
+      return t('connection.summary.savedWithPassword', { name, store: store.description });
+    }
+    return t('connection.summary.savedWithoutPassword', { name });
+  });
+
+  /**
+   * Qué pasó con lo escrito tras un fallo.
+   *
+   * Probar no guarda nada; conectar ya guardó el perfil. Quien reintenta tiene
+   * que saber cuál de los dos casos es para no temer haber perdido el trabajo ni
+   * creer que no quedó nada guardado.
+   */
+  protected readonly retryHint = signal<string | null>(null);
+
+  /**
+   * El dato que el motor señaló al rechazar la última prueba.
+   *
+   * Se marca en su campo y se le lleva el foco: el mensaje completo queda junto
+   * al botón, pero lo que hay que tocar puede estar varias pantallas más arriba.
+   * Al cambiar cualquier dato de acceso se retira, porque ya no describe lo que
+   * hay escrito.
+   */
+  private readonly probeField = signal<FailedField | null>(null);
+
   constructor() {
+    effect(() => {
+      this.host();
+      this.port();
+      this.database();
+      this.username();
+      this.password();
+      this.engine();
+      untracked(() => this.probeField.set(null));
+    });
+
     // El perfil llega como entrada y no por parámetro, así que se vuelca en las
     // señales en cuanto se conoce. Solo la primera vez: después manda lo que el
     // usuario esté escribiendo.
@@ -481,6 +587,7 @@ export class ConnectionDialog {
     this.engine.set(option.id);
     this.port.set(option.defaultPort);
     this.feedback.set(null);
+    this.retryHint.set(null);
 
     // Cambiar a un motor que no admite la identidad del sistema debe devolver el
     // formulario a usuario y contraseña; si no, quedaría elegido un método que
@@ -491,6 +598,27 @@ export class ConnectionDialog {
   }
 
   /** El motor admite elegir cómo se identifica el usuario. */
+  /**
+   * Pone el archivo elegido y, si aún no hay nombre, propone el del archivo.
+   *
+   * En SQLite el archivo es lo único que hay que decidir; pedir además un nombre
+   * a mano solo sirve para escribir lo mismo dos veces.
+   */
+  private useFile(path: string): void {
+    this.database.set(path);
+    if (!this.name().trim()) {
+      const file = fileNameOf(path);
+      this.name.set(file.replace(/\.(sqlite3?|db3?|s3db)$/i, '') || file);
+    }
+  }
+
+  /** Tras un fallo sin perfil guardado: el de un intento anterior, si lo hubo. */
+  private notSavedYet(): string {
+    return this._i18n.t(
+      this.persistedId() ? 'connection.retry.saved' : 'connection.retry.notSaved',
+    );
+  }
+
   protected supportsWindowsAuth(): boolean {
     return this.capabilities().supportsIntegratedSecurity;
   }
@@ -502,11 +630,13 @@ export class ConnectionDialog {
   protected selectAuthentication(mode: AuthenticationMode): void {
     this.authentication.set(mode);
     this.feedback.set(null);
+    this.retryHint.set(null);
   }
 
   protected selectSslMode(mode: SslMode): void {
     this.sslMode.set(mode);
     this.feedback.set(null);
+    this.retryHint.set(null);
   }
 
   /** Lo que hace el modo elegido, para enseñarlo debajo de los botones. */
@@ -517,6 +647,7 @@ export class ConnectionDialog {
   protected selectSshAuthentication(mode: SshAuthenticationMode): void {
     this.sshAuthentication.set(mode);
     this.feedback.set(null);
+    this.retryHint.set(null);
   }
 
   protected usesSshKey(): boolean {
@@ -609,11 +740,14 @@ export class ConnectionDialog {
 
     this.testing.set(true);
     this.feedback.set(null);
+    this.retryHint.set(null);
 
     try {
       const result = await this._store.testConnection(form);
       this.feedbackKind.set(result.ok ? 'success' : 'error');
       this.feedback.set(result.message);
+      this.retryHint.set(result.ok ? null : this.notSavedYet());
+      this.pointAt(result);
     } finally {
       this.testing.set(false);
     }
@@ -635,6 +769,7 @@ export class ConnectionDialog {
 
     this.testingTunnel.set(true);
     this.feedback.set(null);
+    this.retryHint.set(null);
 
     try {
       const result = await this._store.testTunnel(form);
@@ -654,11 +789,32 @@ export class ConnectionDialog {
 
     this.connecting.set(true);
     this.feedback.set(null);
+    this.retryHint.set(null);
 
     try {
-      const connected = this.activateSession()
-        ? await this._store.connect(form)
-        : await this._store.connect(form, false);
+      if (this.purpose() === 'report') {
+        const probe = await this._store.testConnection(form);
+        if (!probe.ok) {
+          this.feedbackKind.set('error');
+          this.feedback.set(probe.message);
+          this.retryHint.set(this._i18n.t('connection.retry.notSaved'));
+          this.pointAt(probe);
+          return;
+        }
+        const profile = await this._store.registerConnection(form);
+        if (!profile) {
+          this.feedbackKind.set('error');
+          this.feedback.set(this._store.notice() ?? this._i18n.t('connection.saveFailed'));
+          return;
+        }
+        this.registered.emit(profile);
+        this.closed.emit();
+        return;
+      }
+      const remember = (id: string) => {
+        if (!this.editing()) this.persistedId.set(id);
+      };
+      const connected = await this._store.connect(form, this.activateSession(), remember);
 
       if (connected) {
         this.connected.emit();
@@ -666,6 +822,9 @@ export class ConnectionDialog {
       } else {
         this.feedbackKind.set('error');
         this.feedback.set(this._store.notice() ?? this._i18n.t('connection.connectFailed'));
+        this.retryHint.set(
+          this.persistedId() ? this._i18n.t('connection.retry.saved') : this.notSavedYet(),
+        );
       }
     } finally {
       this.connecting.set(false);
@@ -682,6 +841,7 @@ export class ConnectionDialog {
 
     this.saving.set(true);
     this.feedback.set(null);
+    this.retryHint.set(null);
 
     try {
       if (await this._store.saveConnection(form)) {
@@ -696,6 +856,7 @@ export class ConnectionDialog {
   }
 
   protected close(): void {
+    if (this.purpose() === 'report' && this.connecting()) return;
     this.closed.emit();
   }
 
@@ -746,8 +907,9 @@ export class ConnectionDialog {
     const chosen = await this._desktop.chooseDatabaseFile(false);
 
     if (chosen) {
-      this.database.set(chosen);
+      this.useFile(chosen);
       this.feedback.set(null);
+      this.retryHint.set(null);
       this.validationVisible.set(false);
     }
   }
@@ -771,9 +933,10 @@ export class ConnectionDialog {
       return;
     }
 
-    this.database.set(chosen);
+    this.useFile(chosen);
     this.creando.set(true);
     this.feedback.set(null);
+    this.retryHint.set(null);
 
     try {
       const error = await this._store.createDatabase(this.toForm());
@@ -786,7 +949,28 @@ export class ConnectionDialog {
   }
 
   protected fieldError(field: ConnectionField): string | null {
-    return this.validationVisible() ? (this.validationErrors()[field] ?? null) : null;
+    const invalid = this.validationVisible() ? this.validationErrors()[field] : undefined;
+    if (invalid) return invalid;
+    if (this.probeField() !== field) return null;
+    const keys: Record<FailedField, string> = {
+      host: 'connection.failedField.host',
+      database: this.esArchivo()
+        ? 'connection.failedField.file'
+        : 'connection.failedField.database',
+      password: 'connection.failedField.password',
+    };
+    return this._i18n.t(keys[field as FailedField]);
+  }
+
+  /** Marca el dato que el motor rechazó y lleva el foco a su campo. */
+  private pointAt(result: { ok: boolean; code?: string }): void {
+    const field = result.ok ? null : failedField(this.engine(), result.code);
+    this.probeField.set(field);
+    if (!field) return;
+    // Tras pintar el aviso: el campo ya está marcado cuando recibe el foco.
+    queueMicrotask(() =>
+      this._host.nativeElement.querySelector<HTMLInputElement>(`[data-field="${field}"]`)?.focus(),
+    );
   }
 
   protected portHint(): string | null {
@@ -942,7 +1126,7 @@ export class ConnectionDialog {
     const windows = this.usesWindowsAuth();
 
     return {
-      id: this.connection()?.id,
+      id: this.connection()?.id ?? this.persistedId() ?? undefined,
       name: this.name(),
       engine: this.engine(),
       host: this.host(),

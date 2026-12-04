@@ -462,6 +462,85 @@ describe('selección de contexto del panel de IA', () => {
     expect(stream).not.toHaveBeenCalled();
   });
 
+  const selection = { source: context.source, sql: 'SELECT a\nFROM t;' };
+
+  it('adjunta solo el fragmento seleccionado, y oculta el chip de la pestaña', async () => {
+    fixture.componentRef.setInput('requestedSelection', selection);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('.selection-attachment')?.textContent).toContain('2 líneas');
+    expect(root.querySelector('.composer__tools .chip')).toBeNull();
+    expect((root.querySelector('.composer__input') as HTMLTextAreaElement).value).toBe(
+      'Explica qué hace este fragmento de SQL.',
+    );
+    enter(write('Y esto, ¿es lento?'));
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(root.querySelector('app-ai-preview')).toBeTruthy();
+    });
+    root.querySelector<HTMLButtonElement>('app-ai-preview .confirm')!.click();
+    expect(stream).toHaveBeenCalledTimes(1);
+    // Viaja el fragmento, no la pestaña («SELECT 1;»).
+    expect(stream.mock.calls[0][0].context.sql).toBe('SELECT a\nFROM t;');
+    fixture.detectChanges();
+    expect(root.querySelector('.selection-attachment')).toBeNull();
+  });
+
+  it('con el fragmento adjunto, el texto general dice que sale el fragmento y no el SQL abierto', () => {
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.textContent).toContain('Pueden viajar el SQL abierto');
+    fixture.componentRef.setInput('requestedSelection', selection);
+    fixture.detectChanges();
+    expect(root.querySelector('.composer__promise')?.textContent).toContain(
+      'Puede viajar el fragmento seleccionado',
+    );
+    expect(root.textContent).not.toContain('Pueden viajar el SQL abierto');
+    root.querySelector<HTMLButtonElement>('.selection-attachment .btn')!.click();
+    fixture.detectChanges();
+    expect(root.querySelector('.composer__promise')?.textContent).toContain(
+      'Pueden viajar el SQL abierto',
+    );
+  });
+
+  it('retira el fragmento al cambiar de base', () => {
+    fixture.componentRef.setInput('requestedSelection', selection);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.selection-attachment')).toBeTruthy();
+    fixture.componentRef.setInput('context', {
+      ...context,
+      database: 'otra',
+      source: { ...context.source, database: 'otra' },
+    });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.selection-attachment')).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('Se retiró el fragmento adjunto');
+    expect(stream).not.toHaveBeenCalled();
+  });
+
+  it('«Ayudarme a unir tablas» deja la pregunta sin enviar, activa la estructura y abre el selector', () => {
+    const starters = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('.starter'),
+    );
+    const join = starters.find((button) => button.textContent?.includes('unir tablas'))!;
+    expect(join).toBeTruthy();
+    join.click();
+    fixture.detectChanges();
+    expect(
+      (fixture.nativeElement.querySelector('.composer__input') as HTMLTextAreaElement).value,
+    ).toBe('Ayúdame a escribir el JOIN entre estas tablas: ');
+    expect(fixture.nativeElement.querySelector('#chat-catalog')).toBeTruthy();
+    expect(stream).not.toHaveBeenCalled();
+  });
+
+  it('el enlace del compositor visual emite las tablas ya elegidas', () => {
+    const emitted: unknown[] = [];
+    fixture.componentInstance.composeRequested.subscribe((tables) => emitted.push(tables));
+    catalog.add(table);
+    fixture.detectChanges();
+    (fixture.nativeElement.querySelector('.empty__link') as HTMLButtonElement).click();
+    expect(emitted).toEqual([[table]]);
+  });
+
   it('no muestra posiciones vacías cuando el motor devuelve null', () => {
     fixture.componentRef.setInput('requestedError', {
       ...attachment,

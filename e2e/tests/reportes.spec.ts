@@ -875,7 +875,7 @@ test.describe('Reportes BI con el lienzo', () => {
     await otraVez.locator('.datasets__item', { hasText: nombre }).first().click();
     await otraVez.locator('.steps__item').nth(0).click();
     // La primera fuente, la del lienzo, es la que queda activa al reabrir.
-    await otraVez.locator('.inspector').getByRole('button', { name: 'Editar en el lienzo' }).click();
+    await otraVez.locator('.inspector').getByRole('button', { name: 'Editar consulta de la fuente' }).click();
     await expect(builder.locator('.pill--group')).toContainText('municipio');
     const barrido = process.env['DRUSE_BARRIDO_DIR'];
     if (barrido) {

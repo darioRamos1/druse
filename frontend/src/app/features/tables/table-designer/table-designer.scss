@@ -97,8 +97,10 @@
     font-family: var(--dr-font-mono);
     font-size: 12px;
 
+    // Solo el borde apenas se distinguía del hover: se añade el anillo.
     &:focus {
-      border-color: var(--dr-accent-line-strong);
+      border-color: var(--dr-focus-ring);
+      box-shadow: inset 0 0 0 1px var(--dr-focus-ring);
       outline: none;
     }
 
@@ -453,6 +455,22 @@
   &__spacer {
     flex: 1;
   }
+
+  &__summary {
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    color: var(--dr-text-tertiary);
+    font-size: 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.will-run__summary {
+  margin: 0 0 6px;
+  color: var(--dr-text-secondary);
+  font-size: 12px;
 }
 
 .btn {
