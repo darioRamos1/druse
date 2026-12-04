@@ -929,10 +929,41 @@ export class AppShell {
   private readonly _composed = inject(ComposedQueries);
   private readonly _i18n = inject(I18nService);
 
-  protected openBuilder(node: ExplorerNode, state: unknown = null): void {
+  /** Tablas que el compositor une al abrirse; las pone el diagrama. */
+  protected readonly builderJoins = signal<readonly DatabaseObject[]>([]);
+
+  protected openBuilder(
+    node: ExplorerNode,
+    state: unknown = null,
+    joins: readonly DatabaseObject[] = [],
+  ): void {
     this.prepareOverlay();
     this.builderState.set(state);
+    this.builderJoins.set(joins);
     this.builderTarget.set(node);
+  }
+
+  /**
+   * Del diagrama al compositor: la tabla marcada y sus vecinas por clave, ya
+   * unidas. El diagrama se cierra, como al abrir los datos de una tabla, porque
+   * el compositor ocupa el mismo sitio.
+   */
+  protected composeFromDiagram(request: {
+    readonly table: DatabaseObject;
+    readonly related: readonly DatabaseObject[];
+  }): void {
+    const target = this.diagramTarget();
+
+    if (!target) {
+      return;
+    }
+
+    this.diagramTarget.set(null);
+    this.openBuilder(
+      { ...target, kind: 'table', label: request.table.name, source: request.table },
+      null,
+      request.related,
+    );
   }
 
   /** Recuerda lo que el compositor mandó al editor, para poder reabrirlo. */
@@ -964,6 +995,7 @@ export class AppShell {
   protected closeBuilder(): void {
     this.builderTarget.set(null);
     this.builderState.set(null);
+    this.builderJoins.set([]);
   }
 
   /**

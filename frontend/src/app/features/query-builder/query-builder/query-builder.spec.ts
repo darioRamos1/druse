@@ -1090,6 +1090,40 @@ describe('QueryBuilder', () => {
     expect(builder.pathNotice()).toContain('No hay un camino');
   });
 
+  it('abierto desde el diagrama une solo las tablas pedidas y lo hace en el lienzo', async () => {
+    const columnas = store.ensureColumnsAsync;
+    store.ensureColumnsAsync = async (schema: string | null, name: string) => [
+      ...(await columnas(schema, name)),
+      ...(name === 'orders'
+        ? [{ name: 'customer_id', dataType: 'int', isNullable: false, isPrimaryKey: false }]
+        : []),
+    ];
+
+    try {
+      const fixture = TestBed.createComponent(QueryBuilder);
+      fixture.componentRef.setInput('table', table);
+      fixture.componentRef.setInput('engine', 'sqlserver');
+      fixture.componentRef.setInput('connectionId', 'connection-1');
+      fixture.componentRef.setInput('joinTables', [customer, { ...customer, name: 'fantasma' }]);
+      fixture.detectChanges();
+      for (let vuelta = 0; vuelta < 10; vuelta++) {
+        await fixture.whenStable();
+        fixture.detectChanges();
+      }
+      const builder = fixture.componentInstance as any;
+
+      expect(builder.view()).toBe('canvas');
+      // Abrir así no cambia la vista que el usuario dejó elegida.
+      expect(localStorage.getItem('druse.query-builder.view')).toBeNull();
+      expect(builder.joins()).toHaveLength(1);
+      expect(builder.joins()[0]).toMatchObject({ leftColumn: 'customer_id', rightColumn: 'id' });
+      // La que no está en la base se dice, no se calla.
+      expect(builder.pathNotice()).toContain('fantasma');
+    } finally {
+      store.ensureColumnsAsync = columnas;
+    }
+  });
+
   describe('reabrir desde el editor', () => {
     it('al insertar un SELECT manda también su formulario', async () => {
       const fixture = await create(table);
@@ -1567,6 +1601,23 @@ describe('QueryBuilder', () => {
       expect(sqlOf(fixture)).toContain('ON [t0].[id] = [t1].[id]');
     });
 
+    it('la unión que no sale de una clave declarada se dibuja punteada y se explica', async () => {
+      const fixture = await onCanvas();
+      await addCustomers(fixture);
+      for (let vuelta = 0; vuelta < 3; vuelta++) {
+        await fixture.whenStable();
+        fixture.detectChanges();
+      }
+      const element = fixture.nativeElement as HTMLElement;
+
+      // `id = id` no lo respalda ninguna clave: es una unión solo de esta consulta.
+      expect(element.querySelector('.wire--query')).not.toBeNull();
+      expect(element.querySelector('.wire-label--query')?.getAttribute('title')).toContain(
+        'solo de esta consulta',
+      );
+      expect(element.querySelector('app-query-canvas .hint')?.textContent).toContain('punteada');
+    });
+
     it('marca columnas de cualquier caja y cambia el tipo de cruce en la propia caja', async () => {
       const fixture = await onCanvas();
       await addCustomers(fixture);
@@ -1752,9 +1803,20 @@ describe('QueryBuilder', () => {
       const name = element.querySelector('[data-box="join:2"][data-column="name"] .row__name')!;
       const target = element.querySelector('[data-box="join:1"][data-column="name"]')!;
       const descriptor = Object.getOwnPropertyDescriptor(document, 'elementFromPoint');
-      Object.defineProperty(document, 'elementFromPoint', { configurable: true, value: () => target });
+      Object.defineProperty(document, 'elementFromPoint', {
+        configurable: true,
+        value: () => target,
+      });
       const dispatch = (type: string, x: number) => {
-        name.dispatchEvent(new PointerEvent(type, { pointerId: 1, button: 0, clientX: x, clientY: 100, bubbles: true }));
+        name.dispatchEvent(
+          new PointerEvent(type, {
+            pointerId: 1,
+            button: 0,
+            clientX: x,
+            clientY: 100,
+            bubbles: true,
+          }),
+        );
         fixture.detectChanges();
       };
       try {

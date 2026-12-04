@@ -55,6 +55,8 @@ export interface CanvasLink {
   readonly leftColumn: string;
   readonly rightColumn: string;
   readonly type: string;
+  /** Sigue una clave foránea de la base; `false` si es solo de esta consulta, `null` sin saberlo aún. */
+  readonly declared?: boolean | null;
 }
 
 export interface Point {

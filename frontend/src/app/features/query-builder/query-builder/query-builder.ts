@@ -5,6 +5,7 @@ import {
   computed,
   DestroyRef,
   effect,
+  untracked,
   inject,
   input,
   output,
@@ -244,6 +245,15 @@ export class QueryBuilder implements OnInit {
   readonly initialState = input<unknown>(null);
 
   /**
+   * Tablas que se unen al abrir, siguiendo sus claves foráneas.
+   *
+   * Es como llega una selección del diagrama: la tabla principal y las que se
+   * relacionan con ella. Cada una se añade por el mismo camino que «Unir
+   * hasta…», así que lo que no tenga clave que la alcance se dice y no se inventa.
+   */
+  readonly joinTables = input<readonly DatabaseObject[]>([]);
+
+  /**
    * Para qué se compone: una consulta para el editor o una fuente de Reportes.
    *
    * Una fuente solo admite SELECT, empieza en el lienzo y su botón no inserta
@@ -390,8 +400,89 @@ export class QueryBuilder implements OnInit {
         leftColumn: join.leftColumn,
         rightColumn: join.rightColumn,
         type: join.type,
+        declared: this.declaredJoin(join),
       })),
   );
+
+  /**
+   * Claves foráneas de cada tabla del lienzo, por `esquema.nombre` en minúsculas.
+   *
+   * Sirven para decir si una unión sigue una clave que existe en la base o es
+   * solo de esta consulta: las dos son válidas, pero la segunda nadie la vigila.
+   */
+  private readonly _keysByTable = signal<ReadonlyMap<string, readonly DatabaseForeignKey[]>>(
+    new Map(),
+  );
+  private readonly _keysRequested = new Set<string>();
+
+  private tableKeyOf(table: { readonly schema?: string | null; readonly name: string }): string {
+    return `${(table.schema ?? this.table().schema ?? '').toLowerCase()}.${table.name.toLowerCase()}`;
+  }
+
+  /** Pide las claves de las tablas del lienzo que aún no se conocen. */
+  private loadCanvasKeys(): void {
+    const tables = [
+      this.table(),
+      ...this.joins()
+        .map((join) => this.joinRelation(join))
+        .filter((relation): relation is DatabaseObject => relation !== undefined),
+    ];
+
+    for (const table of tables) {
+      const key = this.tableKeyOf(table);
+
+      if (this._keysRequested.has(key)) {
+        continue;
+      }
+
+      this._keysRequested.add(key);
+      void this._store.tableStructure(this.connectionId(), table).then((structure) => {
+        if (structure) {
+          this._keysByTable.update((map) => new Map(map).set(key, structure.foreignKeys ?? []));
+        }
+      });
+    }
+  }
+
+  /**
+   * Si la unión sigue una clave foránea declarada, en un sentido u otro.
+   *
+   * `null` mientras no se conocen las claves de sus dos tablas: no se afirma
+   * nada que no se ha leído.
+   */
+  private declaredJoin(join: JoinDraft): boolean | null {
+    const right = this.joinRelation(join);
+    const leftJoin =
+      join.leftJoinId === null ? null : this.joins().find((other) => other.id === join.leftJoinId);
+    const left = join.leftJoinId === null ? this.table() : leftJoin && this.joinRelation(leftJoin);
+    const keys = this._keysByTable();
+
+    if (!right || !left || !keys.has(this.tableKeyOf(left)) || !keys.has(this.tableKeyOf(right))) {
+      return null;
+    }
+
+    const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+    const follows = (
+      from: DatabaseObject,
+      fromColumn: string,
+      to: DatabaseObject,
+      toColumn: string,
+    ) =>
+      (keys.get(this.tableKeyOf(from)) ?? []).some(
+        (key) =>
+          key.columns.length === 1 &&
+          same(key.columns[0], fromColumn) &&
+          same(key.referencedTable, to.name) &&
+          (!key.referencedSchema ||
+            same(key.referencedSchema, to.schema ?? this.table().schema ?? '')) &&
+          (key.referencedColumns.length === 0 || same(key.referencedColumns[0], toColumn)),
+      );
+
+    return (
+      follows(left, join.leftColumn, right, join.rightColumn) ||
+      follows(right, join.rightColumn, left, join.leftColumn)
+    );
+  }
 
   /** Tablas que se pueden añadir al lienzo: todas las de la base salvo la principal. */
   protected addTable(tableId: string): void {
@@ -594,6 +685,12 @@ export class QueryBuilder implements OnInit {
   });
 
   constructor() {
+    // Cada tabla que entra en el lienzo trae sus claves, para marcar sus uniones.
+    effect(() => {
+      this.joins();
+      untracked(() => this.loadCanvasKeys());
+    });
+
     inject(DestroyRef).onDestroy(() => {
       this._destroyed = true;
       this._previewRefresh += 1;
@@ -696,7 +793,54 @@ export class QueryBuilder implements OnInit {
 
     if (initial) {
       await this.applyState(initial);
+    } else {
+      await this.joinRequested();
     }
+  }
+
+  /** Une las tablas pedidas al abrir; las que no se alcanzan se nombran juntas. */
+  private async joinRequested(): Promise<void> {
+    if (this.joinTables().length === 0) {
+      return;
+    }
+
+    // Varias tablas unidas se leen en el lienzo; no se cambia la preferencia guardada.
+    this.view.set('canvas');
+
+    const unreached: string[] = [];
+    const same = (a: DatabaseObject, b: DatabaseObject) =>
+      a.name.toLowerCase() === b.name.toLowerCase() &&
+      (a.schema ?? '').toLowerCase() === (b.schema ?? '').toLowerCase();
+
+    for (const wanted of this.joinTables()) {
+      // Una tabla ya unida por el camino de otra no se vuelve a unir.
+      if (
+        this.joins().some(
+          (join) => this.joinRelation(join) && same(this.joinRelation(join)!, wanted),
+        )
+      ) {
+        continue;
+      }
+
+      const relation = this.availableRelations().find((node) => same(node.source, wanted));
+
+      if (!relation) {
+        unreached.push(wanted.name);
+        continue;
+      }
+
+      await this.joinPathTo(relation.source.id);
+
+      if (this.pathNotice()) {
+        unreached.push(wanted.name);
+      }
+    }
+
+    this.pathNotice.set(
+      unreached.length > 0
+        ? this._i18n.t('builder.joinTablesUnreached', { tables: unreached.join(', ') })
+        : null,
+    );
   }
 
   protected readonly generatedSql = computed(() => {

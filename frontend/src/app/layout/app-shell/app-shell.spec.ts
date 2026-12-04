@@ -174,6 +174,44 @@ describe('AppShell', () => {
     expect(execute).not.toHaveBeenCalled();
   });
 
+  it('componer desde el diagrama lo cierra y abre el compositor con las tablas unidas', () => {
+    const shell = fixture.componentInstance as any;
+    const esquema = {
+      id: 'conexion|druse_test|schema:ventas',
+      label: 'ventas',
+      kind: 'schema',
+      depth: 2,
+      expandable: true,
+      expanded: false,
+      loading: false,
+      connectionId: 'conexion',
+    };
+    const tabla = (name: string): DatabaseObject => ({
+      id: `table:ventas.${name}`,
+      name,
+      kind: 'table',
+      database: 'druse_test',
+      schema: 'ventas',
+      hasChildren: true,
+    });
+
+    shell.diagramTarget.set(esquema);
+    shell.composeFromDiagram({ table: tabla('factura'), related: [tabla('cliente')] });
+
+    expect(shell.diagramTarget()).toBeNull();
+    expect(shell.builderTarget()).toMatchObject({
+      kind: 'table',
+      label: 'factura',
+      connectionId: 'conexion',
+      source: { name: 'factura' },
+    });
+    expect(shell.builderJoins().map((table: DatabaseObject) => table.name)).toEqual(['cliente']);
+
+    // Cerrar el compositor olvida las uniones pedidas: la próxima vez se abre solo.
+    shell.closeBuilder();
+    expect(shell.builderJoins()).toEqual([]);
+  });
+
   it('reproduce las cinco zonas del mockup', () => {
     expect(element.querySelector('app-top-bar')).toBeTruthy();
     expect(element.querySelector('app-connections-sidebar')).toBeTruthy();

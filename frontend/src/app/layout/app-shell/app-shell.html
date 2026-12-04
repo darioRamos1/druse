@@ -395,6 +395,7 @@
       (openTable)="designFromDiagram($event)"
       (designForeignKey)="designKeyFromDiagram($event)"
       (openData)="dataFromDiagram($event)"
+      (composeQuery)="composeFromDiagram($event)"
       (closed)="closeDiagram()"
     />
   }
@@ -443,6 +444,7 @@
       [engine]="engineFor(destino.connectionId)"
       [connectionId]="destino.connectionId"
       [initialState]="builderState()"
+      [joinTables]="builderJoins()"
       (insert)="insertComposed($event)"
       (composed)="rememberComposed($event)"
       (closed)="closeBuilder()"

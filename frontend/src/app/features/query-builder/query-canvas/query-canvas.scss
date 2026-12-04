@@ -69,6 +69,11 @@ input[type='search'] {
     stroke-dasharray: 4 4;
     opacity: 0.8;
   }
+
+  // Unión que no sigue ninguna clave de la base: punteada, como en la leyenda.
+  &--query {
+    stroke-dasharray: 1 4;
+  }
 }
 
 .wire-label {
@@ -100,6 +105,10 @@ input[type='search'] {
     border-color: var(--dr-accent);
     background: var(--dr-accent);
     color: var(--dr-text-on-accent);
+  }
+
+  &--query:not(.is-selected) {
+    border-style: dashed;
   }
 }
 

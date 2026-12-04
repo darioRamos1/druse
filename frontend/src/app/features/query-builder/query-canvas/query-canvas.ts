@@ -311,6 +311,11 @@ export class QueryCanvas {
     );
   });
 
+  /** Hay alguna unión que no sigue una clave de la base: entonces se explica el trazo. */
+  protected readonly hasQueryOnly = computed(() =>
+    this.links().some((link) => link.declared === false),
+  );
+
   protected readonly drawn = computed<readonly DrawnLink[]>(() => {
     const byKey = new Map(this.placed().map((box) => [box.key, box]));
 

@@ -453,6 +453,22 @@
   &__spacer {
     flex: 1;
   }
+
+  &__summary {
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    color: var(--dr-text-tertiary);
+    font-size: 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.will-run__summary {
+  margin: 0 0 6px;
+  color: var(--dr-text-secondary);
+  font-size: 12px;
 }
 
 .btn {

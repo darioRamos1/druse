@@ -473,4 +473,49 @@ describe('DiagramCanvas', () => {
 
     expect(pedidas).toEqual(['ventas.factura']);
   });
+  /**
+   * Componer parte de la tabla marcada y de las que tienen clave declarada con
+   * ella. Una sugerencia no basta: la unión se haría sobre una suposición.
+   */
+  it('componer consulta lleva la tabla marcada y sus vecinas declaradas, no las sugeridas', () => {
+    fixture.componentRef.setInput('graph', {
+      ...grafo,
+      suggestions: [
+        {
+          fromSchema: 'ventas',
+          fromTable: 'bitacora',
+          column: 'cliente_id',
+          toSchema: 'ventas',
+          toTable: 'cliente',
+          referencedColumn: 'id',
+          confidence: 'high' as const,
+          reason: '«cliente_id» nombra a «cliente» y el tipo encaja.',
+        },
+      ],
+    } satisfies SchemaGraph);
+    fixture.detectChanges();
+
+    const pedidas: { table: string; related: string[] }[] = [];
+    fixture.componentInstance.composeQuery.subscribe((request) =>
+      pedidas.push({
+        table: request.table.name,
+        related: request.related.map((related) => related.name),
+      }),
+    );
+
+    const boton = () =>
+      [...dom().querySelectorAll<HTMLButtonElement>('.toolbar .btn')].find((button) =>
+        button.textContent?.includes('Componer consulta'),
+      )!;
+
+    expect(boton().disabled).toBe(true);
+
+    cabecera('cliente').click();
+    fixture.detectChanges();
+
+    expect(boton().textContent).toContain('Componer consulta con estas 2 tablas');
+    boton().click();
+
+    expect(pedidas).toEqual([{ table: 'cliente', related: ['factura'] }]);
+  });
 });

@@ -13,6 +13,7 @@
       @for (link of drawn(); track link.joinId) {
         <path
           class="wire"
+          [class.wire--query]="link.declared === false"
           [class.is-broken]="link.broken"
           [class.is-selected]="link.joinId === editing()?.joinId || link.joinId === hoveredJoin()"
           [attr.d]="link.path"
@@ -30,7 +31,17 @@
         [attr.data-join]="link.joinId"
         (click)="editLink(link)"
         [attr.aria-label]="('canvas.editJoin' | t: { table: link.joinId }) + ' · ' + link.condition"
-        [title]="link.condition + ' · ' + ('canvas.editJoinHint' | t)"
+        [title]="
+          link.condition +
+          ' · ' +
+          (link.declared === true
+            ? ('canvas.joinDeclared' | t) + ' · '
+            : link.declared === false
+              ? ('canvas.joinQueryOnly' | t) + ' · '
+              : '') +
+          ('canvas.editJoinHint' | t)
+        "
+        [class.wire-label--query]="link.declared === false"
         [class.is-broken]="link.broken"
         [class.is-selected]="link.joinId === editing()?.joinId"
         [attr.aria-pressed]="link.joinId === editing()?.joinId"
@@ -103,7 +114,10 @@
             class="row"
             [class.row--pk]="column.isPrimaryKey"
             [class.row--linked]="box.linked.has(column.name)"
-            [class.row--editing]="(box.key === editSource()?.key && column.name === editing()?.leftColumn) || (box.key === editTarget()?.key && column.name === editing()?.rightColumn)"
+            [class.row--editing]="
+              (box.key === editSource()?.key && column.name === editing()?.leftColumn) ||
+              (box.key === editTarget()?.key && column.name === editing()?.rightColumn)
+            "
             [class.row--related]="relatedRows().has(box.key + '|' + column.name)"
             [class.row--target]="isDropRow(box, column.name)"
             [attr.data-box]="box.key"
@@ -205,7 +219,9 @@
           (change)="changeEditSource($any($event.target).value)"
         >
           @for (source of editSources(); track source.key) {
-              <option [value]="source.key" [selected]="source.key === editSource()?.key">{{ source.alias }} · {{ source.label }}</option>
+            <option [value]="source.key" [selected]="source.key === editSource()?.key">
+              {{ source.alias }} · {{ source.label }}
+            </option>
           }
         </select>
       </label>
@@ -217,7 +233,9 @@
         >
           <option value="" disabled>{{ 'canvas.selectColumn' | t }}</option>
           @for (column of editSource()?.columns ?? []; track column.name) {
-              <option [value]="column.name" [selected]="column.name === edit.leftColumn">{{ column.name }}</option>
+            <option [value]="column.name" [selected]="column.name === edit.leftColumn">
+              {{ column.name }}
+            </option>
           }
         </select>
       </label>
@@ -232,7 +250,9 @@
         >
           <option value="" disabled>{{ 'canvas.selectColumn' | t }}</option>
           @for (column of editTarget()?.columns ?? []; track column.name) {
-              <option [value]="column.name" [selected]="column.name === edit.rightColumn">{{ column.name }}</option>
+            <option [value]="column.name" [selected]="column.name === edit.rightColumn">
+              {{ column.name }}
+            </option>
           }
         </select>
       </label>
@@ -253,5 +273,11 @@
 @if (boxes().length === 1) {
   <p class="hint">{{ 'canvas.emptyHint' | t }}</p>
 } @else {
-  <p class="hint">{{ 'canvas.connectHint' | t }}</p>
+  <p class="hint">
+    {{ 'canvas.connectHint' | t }}
+    <!-- Clave declarada y unión propia se distinguen por el trazo; aquí se dice cuál es cuál. -->
+    @if (hasQueryOnly()) {
+      {{ 'canvas.queryOnlyLegend' | t }}
+    }
+  </p>
 }
