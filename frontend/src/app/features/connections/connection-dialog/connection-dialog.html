@@ -524,7 +524,6 @@
         </span>
       </label>
     }
-
   </div>
 
   <!--
@@ -575,7 +574,14 @@
       </button>
     }
     <span class="foot__spacer"></span>
-    <button type="button" class="btn" (click)="close()" [disabled]="purpose() === 'report' && connecting()">{{ 'common.cancel' | t }}</button>
+    <button
+      type="button"
+      class="btn"
+      (click)="close()"
+      [disabled]="purpose() === 'report' && connecting()"
+    >
+      {{ 'common.cancel' | t }}
+    </button>
     @if (editing() && purpose() === 'edit') {
       <!-- Guardar y conectar son cosas distintas: quien corrige el puerto de una
            conexión de producción no está pidiendo entrar en ella. -->
@@ -583,81 +589,93 @@
         {{ (saving() ? 'connection.saving' : 'connection.saveChanges') | t }}
       </button>
     } @else {
-      <button type="button" class="btn btn--primary" [disabled]="connecting() || testing() || testingTunnel()" (click)="connect()">
-        {{ (connecting() ? 'connection.connecting' : purpose() === 'report' ? 'reports.source.register' : 'connection.connect') | t }}
+      <button
+        type="button"
+        class="btn btn--primary"
+        [disabled]="connecting() || testing() || testingTunnel()"
+        (click)="connect()"
+      >
+        {{
+          (connecting()
+            ? 'connection.connecting'
+            : purpose() === 'report'
+              ? 'reports.source.register'
+              : 'connection.connect'
+          ) | t
+        }}
       </button>
     }
   </footer>
 </div>
 
 <ng-template #nameField>
-      <label class="field field--wide">
-        <span class="field__label">{{ 'connection.name' | t }}</span>
-        <input
-          class="field__input"
-          type="text"
-          [(ngModel)]="name"
-          [placeholder]="namePlaceholder()"
-          [class.is-invalid]="fieldError('name')"
-          [attr.aria-invalid]="!!fieldError('name')"
-          aria-describedby="connection-name-error"
-        />
-        @if (fieldError('name'); as error) {
-          <span class="field__error" id="connection-name-error">{{ error }}</span>
-        }
-      </label>
+  <label class="field field--wide">
+    <span class="field__label">{{ 'connection.name' | t }}</span>
+    <input
+      class="field__input"
+      type="text"
+      [(ngModel)]="name"
+      [placeholder]="namePlaceholder()"
+      [class.is-invalid]="fieldError('name')"
+      [attr.aria-invalid]="!!fieldError('name')"
+      aria-describedby="connection-name-error"
+    />
+    @if (fieldError('name'); as error) {
+      <span class="field__error" id="connection-name-error">{{ error }}</span>
+    }
+  </label>
 </ng-template>
 
 <ng-template #databaseField>
-      <label class="field field--wide">
-        <span class="field__label">{{ databaseLabel() }}</span>
-        <span class="picker">
-          <input
-            class="field__input"
-            type="text"
-            list="connection-databases"
-            data-field="database"
-            [(ngModel)]="database"
-            [placeholder]="databasePlaceholder()"
-            [class.is-invalid]="fieldError('database')"
-            [attr.aria-invalid]="!!fieldError('database')"
-            aria-describedby="connection-database-detail"
-          />
-          <!-- Preguntar exige conectar, así que es un botón y no algo que pase
+  <label class="field field--wide">
+    <span class="field__label">{{ databaseLabel() }}</span>
+    <span class="picker">
+      <input
+        class="field__input"
+        type="text"
+        list="connection-databases"
+        data-field="database"
+        [(ngModel)]="database"
+        [placeholder]="databasePlaceholder()"
+        [class.is-invalid]="fieldError('database')"
+        [attr.aria-invalid]="!!fieldError('database')"
+        aria-describedby="connection-database-detail"
+      />
+      <!-- Preguntar exige conectar, así que es un botón y no algo que pase
                solo mientras se escribe el servidor. En un motor que es un
                archivo no hay nada que preguntar: la base es el archivo. -->
-          @if (!esArchivo()) {
-            <button
-              type="button"
-              class="picker__load"
-              [disabled]="loadingDatabases()"
-              (click)="loadDatabases()"
-            >
-              {{ (loadingDatabases() ? 'connection.searching' : 'connection.searchDatabases') | t }}
-            </button>
-          } @else if (puedeCrear()) {
-            <!-- Dos acciones y no una: abrir un archivo que ya está y nombrar
+      @if (!esArchivo()) {
+        <button
+          type="button"
+          class="picker__load"
+          [disabled]="loadingDatabases()"
+          (click)="loadDatabases()"
+        >
+          {{ (loadingDatabases() ? 'connection.searching' : 'connection.searchDatabases') | t }}
+        </button>
+      } @else if (puedeCrear()) {
+        <!-- Dos acciones y no una: abrir un archivo que ya está y nombrar
                  uno que todavía no existe son diálogos distintos del sistema, y
                  el primero no deja hacer lo segundo. -->
-            <button type="button" class="picker__load" (click)="elegirArchivo()">
-              {{ 'connection.browse' | t }}
-            </button>
-            <button type="button" class="picker__load" [disabled]="creando()" (click)="crearBase()">
-              {{ (creando() ? 'connection.creating' : 'connection.createNew') | t }}
-            </button>
-          }
-        </span>
-        <datalist id="connection-databases">
-          @for (option of databases(); track option) {
-            <option [value]="option"></option>
-          }
-        </datalist>
-        @if (fieldError('database'); as error) {
-          <span class="field__error" id="connection-database-detail">{{ error }}</span>
-        } @else {
-          <span class="field__hint" id="connection-database-detail">
-            {{ databaseHint() }}
-          </span>
-        }
-      </label>
+        <button type="button" class="picker__load" (click)="elegirArchivo()">
+          {{ 'connection.browse' | t }}
+        </button>
+        <button type="button" class="picker__load" [disabled]="creando()" (click)="crearBase()">
+          {{ (creando() ? 'connection.creating' : 'connection.createNew') | t }}
+        </button>
+      }
+    </span>
+    <datalist id="connection-databases">
+      @for (option of databases(); track option) {
+        <option [value]="option"></option>
+      }
+    </datalist>
+    @if (fieldError('database'); as error) {
+      <span class="field__error" id="connection-database-detail">{{ error }}</span>
+    } @else {
+      <span class="field__hint" id="connection-database-detail">
+        {{ databaseHint() }}
+      </span>
+    }
+  </label>
 </ng-template>

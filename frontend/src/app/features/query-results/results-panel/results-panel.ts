@@ -340,7 +340,9 @@ export class ResultsPanel {
       return;
     }
     if (onTrigger || !['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
-    const items = Array.from(container.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)'));
+    const items = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)'),
+    );
     if (!items.length) return;
     const current = items.indexOf(event.target as HTMLButtonElement);
     const next =

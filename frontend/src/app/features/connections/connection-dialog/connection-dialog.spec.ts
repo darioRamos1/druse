@@ -113,22 +113,24 @@ describe('ConnectionDialog', () => {
     fixture.componentInstance.registered.subscribe(registered);
     fixture.componentInstance.closed.subscribe(closed);
     const submit = () => button('Guardar y usar en el reporte').click();
-    store.testConnection.mockResolvedValueOnce({ok:false, message:'Revisa el usuario'});
+    store.testConnection.mockResolvedValueOnce({ ok: false, message: 'Revisa el usuario' });
     submit();
     await fixture.whenStable();
     fixture.detectChanges();
     expect(store.registerConnection).not.toHaveBeenCalled();
-    expect(fixture.nativeElement.querySelector('.feedback').textContent).toContain('Revisa el usuario');
+    expect(fixture.nativeElement.querySelector('.feedback').textContent).toContain(
+      'Revisa el usuario',
+    );
     store.registerConnection.mockResolvedValueOnce(null);
     submit();
     await fixture.whenStable();
     fixture.detectChanges();
     expect(closed).not.toHaveBeenCalled();
     expect(registered).not.toHaveBeenCalled();
-    store.registerConnection.mockResolvedValueOnce({id:'ventas'});
+    store.registerConnection.mockResolvedValueOnce({ id: 'ventas' });
     submit();
     await fixture.whenStable();
-    expect(registered).toHaveBeenCalledWith({id:'ventas'});
+    expect(registered).toHaveBeenCalledWith({ id: 'ventas' });
     expect(closed).toHaveBeenCalledTimes(1);
     expect(store.connect).not.toHaveBeenCalled();
   });

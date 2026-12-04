@@ -13,7 +13,7 @@ export async function comprobarTresTablas(page: Page, builder: Locator, tabla: s
   const thirdJoin = canvas.locator('.wire-label').nth(1);
   await thirdJoin.click();
   const editor = canvas.getByRole('group', { name: 'Editar unión', exact: true });
-  const source = editor.getByLabel('Tabla de origen', { exact: true });
+  const source = editor.getByRole('combobox', { name: 'Tabla de origen', exact: true });
   await expect(source.locator('option')).toHaveCount(2);
   await source.selectOption('join:1');
   await editor.getByRole('button', { name: 'Aplicar unión' }).click();
