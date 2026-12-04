@@ -224,6 +224,18 @@ export class ResultsPanel {
     this.toggleMenu(event.currentTarget as HTMLElement, 'copy');
   }
 
+  /** «Filas visibles»: lo que pasa los filtros, al portapapeles y sin volver a la base. */
+  protected copyVisible(): void {
+    this.exportOpen.set(false);
+    void this.grid()?.copyVisible();
+  }
+
+  /** «Selección», desde el menú de exportar: el mismo formato que «Copiar como → Para Excel». */
+  protected copySelection(): void {
+    this.exportOpen.set(false);
+    void this.grid()?.copyAs('excel');
+  }
+
   protected chooseCopy(format: CopyFormat): void {
     this.closeMenus(true);
     void this.grid()?.copyAs(format);
@@ -279,7 +291,7 @@ export class ResultsPanel {
             ),
           ),
         });
-        const items = menu.querySelectorAll<HTMLButtonElement>('[role="menuitem"]');
+        const items = menu.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)');
         items[last ? items.length - 1 : 0]?.focus();
       },
       { injector: this.injector },
@@ -305,7 +317,7 @@ export class ResultsPanel {
       return;
     }
     if (onTrigger || !['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
-    const items = Array.from(container.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'));
+    const items = Array.from(container.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)'));
     if (!items.length) return;
     const current = items.indexOf(event.target as HTMLButtonElement);
     const next =

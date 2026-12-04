@@ -170,7 +170,7 @@
     <button
       type="button"
       class="tool-button"
-      [disabled]="running() || !currentSet() || exporting()"
+      [disabled]="running() || !currentSet()"
       aria-haspopup="menu"
       [title]="'results.exportTitle' | t"
       [attr.aria-expanded]="exportOpen()"
@@ -187,22 +187,76 @@
       <ul
         class="export__menu export__menu--query"
         role="menu"
-        [attr.aria-label]="'results.exportMenu' | t"
+        [attr.aria-label]="'results.exportScopes' | t"
         [style.top.px]="exportPosition().top"
         [style.left.px]="exportPosition().left"
       >
+        <!--
+          Tres alcances con su nombre, y junto a cada uno si vuelve a leer la
+          base. Antes el menú solo ofrecía la consulta completa, y el aviso de
+          que los filtros son locales llegaba en otro sitio: un archivo podía
+          traer más filas de las que se veían sin que nada lo anunciara.
+          Las filas visibles y la selección van al portapapeles, que es lo que
+          hoy se puede hacer con ellas sin pedírselo otra vez al motor.
+        -->
         <li role="presentation" class="export__scope">
-          <strong>{{ 'results.exportMenu' | t }}</strong>
-          {{ 'results.exportScope' | t }}
-          @if (resultSets().length > 1) {
-            {{ 'results.exportScopeSets' | t }}
-          }
+          <strong>{{ 'results.scope.visible' | t }}</strong>
+          <span class="export__badge">{{ 'results.scope.local' | t }}</span>
+          <span class="export__scope-hint">{{
+            'results.scope.visibleHint' | t: { count: filteredRowCount() }
+          }}</span>
         </li>
         <li>
           <button
             type="button"
             class="export__option"
             role="menuitem"
+            [disabled]="filteredRowCount() === 0"
+            (click)="copyVisible()"
+          >
+            {{ 'results.scope.copyExcel' | t }}
+            <span class="export__hint">{{ 'results.copy.excelHint' | t }}</span>
+          </button>
+        </li>
+
+        <li role="presentation" class="export__scope">
+          <strong>{{ 'results.scope.selection' | t }}</strong>
+          <span class="export__badge">{{ 'results.scope.local' | t }}</span>
+          <span class="export__scope-hint">{{
+            hasSelection() ? selectionLabel() : ('results.scope.noSelection' | t)
+          }}</span>
+        </li>
+        <li>
+          <button
+            type="button"
+            class="export__option"
+            role="menuitem"
+            [disabled]="!hasSelection()"
+            (click)="copySelection()"
+          >
+            {{ 'results.scope.copyExcel' | t }}
+            <span class="export__hint">{{ 'results.scope.selectionHint' | t }}</span>
+          </button>
+        </li>
+
+        <li role="presentation" class="export__scope">
+          <strong>{{ 'results.scope.query' | t }}</strong>
+          <span class="export__badge export__badge--reread">{{
+            'results.scope.reread' | t
+          }}</span>
+          <span class="export__scope-hint">
+            {{ 'results.exportScope' | t }}
+            @if (resultSets().length > 1) {
+              {{ 'results.exportScopeSets' | t }}
+            }
+          </span>
+        </li>
+        <li>
+          <button
+            type="button"
+            class="export__option"
+            role="menuitem"
+            [disabled]="exporting()"
             (click)="chooseExport('csv')"
           >
             <span translate="no">CSV</span>
@@ -214,6 +268,7 @@
             type="button"
             class="export__option"
             role="menuitem"
+            [disabled]="exporting()"
             (click)="chooseExport('xlsx')"
           >
             <span translate="no">Excel</span>

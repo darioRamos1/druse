@@ -524,6 +524,19 @@ describe('ResultsGrid', () => {
       expect(copied).toEqual(['1\tana@example.com\ttrue']);
     });
 
+    it('las filas visibles se copian con los filtros puestos y con encabezado', async () => {
+      fixture.componentRef.setInput('showFilters', true);
+      await fixture.whenStable();
+      const input = element.querySelectorAll<HTMLInputElement>('.filters__input')[1];
+      input.value = 'ana';
+      input.dispatchEvent(new Event('input'));
+      await fixture.whenStable();
+
+      await fixture.componentInstance.copyVisible();
+
+      expect(copied).toEqual(['id\temail\tis_active\n1\tana@example.com\ttrue']);
+    });
+
     it('copia los encabezados', async () => {
       element.querySelector<HTMLButtonElement>('.copy-all')?.click();
       await fixture.whenStable();

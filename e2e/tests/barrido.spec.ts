@@ -165,7 +165,7 @@ test.describe('barrido visual', () => {
     await expect(page.locator('.filter-scope')).toContainText('no se aplican al exportar');
     await foto(page, '01b-alcance-filtros');
     await page.getByRole('button', { name: /Exportar CSV/ }).click();
-    await expect(page.getByRole('menu', { name: 'Exportar la consulta original' })).toBeVisible();
+    await expect(page.getByRole('menu', { name: 'Exportar o copiar resultados' })).toBeVisible();
     await foto(page, '01c-alcance-exportacion');
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Limpiar filtros', exact: true }).click();
