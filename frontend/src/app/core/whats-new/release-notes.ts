@@ -18,6 +18,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    version: '1.31.4',
+    date: '2026-12-03',
+    items: [
+      'whatsNew.v1_31_4.runScope',
+      'whatsNew.v1_31_4.runTarget',
+      'whatsNew.v1_31_4.procedureSummary',
+    ],
+  },
+  {
     version: '1.31.3',
     date: '2026-12-03',
     items: ['whatsNew.v1_31_3.sqliteCatalog', 'whatsNew.v1_31_3.tabReturn'],

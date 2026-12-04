@@ -68,6 +68,8 @@
                   <button
                     type="button"
                     [class.is-active]="draftFor(parameter).mode === 'value'"
+                    [attr.aria-pressed]="draftFor(parameter).mode === 'value'"
+                    [title]="'runner.modeHint.value' | t"
                     (click)="setMode(parameter, 'value')"
                   >
                     {{ 'runner.mode.value' | t }}
@@ -75,6 +77,8 @@
                   <button
                     type="button"
                     [class.is-active]="draftFor(parameter).mode === 'null'"
+                    [attr.aria-pressed]="draftFor(parameter).mode === 'null'"
+                    [title]="'runner.modeHint.null' | t"
                     (click)="setMode(parameter, 'null')"
                   >
                     <span translate="no">NULL</span>
@@ -83,6 +87,8 @@
                     <button
                       type="button"
                       [class.is-active]="draftFor(parameter).mode === 'omit'"
+                      [attr.aria-pressed]="draftFor(parameter).mode === 'omit'"
+                      [title]="'runner.modeHint.omit' | t"
                       (click)="setMode(parameter, 'omit')"
                     >
                       {{ 'runner.mode.omit' | t }}
@@ -90,6 +96,21 @@
                   }
                 </div>
               </div>
+
+              <!--
+                NULL y omitir se parecen en la casilla —las dos la apagan— y no
+                en el efecto. La frase dice qué recibe el procedimiento.
+              -->
+              @if (draftFor(parameter).mode !== 'value') {
+                <p class="consequence">
+                  {{
+                    (draftFor(parameter).mode === 'null'
+                      ? 'runner.modeHint.null'
+                      : 'runner.modeHint.omit'
+                    ) | t
+                  }}
+                </p>
+              }
             </li>
           }
         </ul>
@@ -103,12 +124,6 @@
           } @else {
             {{ 'runner.outputs' | t }}
           }
-        </p>
-      }
-
-      @if (missing().length > 0) {
-        <p class="warning">
-          {{ 'runner.missing' | t: { count: missing().length } }}
         </p>
       }
 
@@ -131,13 +146,34 @@
   </div>
 
   <footer class="foot">
+    <!--
+      Lo que va a recibir el procedimiento, junto al botón que lo ejecuta: así se
+      repasa sin volver a subir por la lista de parámetros.
+    -->
+    @if (signature() && inputs().length > 0) {
+      <p class="summary" id="runner-summary">
+        <span>{{ summary() }}</span>
+        @if (missing().length > 0) {
+          <span class="summary__missing">
+            {{ 'runner.missing' | t: { count: missing().length, names: missingNames() } }}
+          </span>
+        }
+      </p>
+    }
+
     <button type="button" class="secondary" (click)="closed.emit()">
       {{ 'common.cancel' | t }}
     </button>
     <button type="button" class="secondary" [disabled]="!signature()" (click)="emitInsert()">
       {{ 'runner.openInEditor' | t }}
     </button>
-    <button type="button" class="primary" [disabled]="!signature()" (click)="emitRun()">
+    <button
+      type="button"
+      class="primary"
+      [disabled]="!signature()"
+      [attr.aria-describedby]="signature() && inputs().length > 0 ? 'runner-summary' : null"
+      (click)="emitRun()"
+    >
       {{ 'runner.run' | t }}
     </button>
   </footer>

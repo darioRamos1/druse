@@ -89,6 +89,8 @@
       [running]="running()"
       [canceling]="canceling()"
       [hasSelection]="hasSelection()"
+      [statementCount]="statements().count"
+      [currentStatement]="statements().current"
       [canExecute]="hasConnection()"
       [timeoutSeconds]="timeoutSeconds()"
       [maxRows]="maxRows()"

@@ -136,8 +136,7 @@
   }
 }
 
-.note,
-.warning {
+.note {
   display: flex;
   gap: 6px;
   align-items: flex-start;
@@ -147,11 +146,6 @@
   border-radius: 8px;
   color: var(--dr-text-muted);
   font-size: var(--dr-font-size-xs);
-}
-
-.warning {
-  border-color: var(--dr-warning);
-  color: var(--dr-text);
 }
 
 .sql-label {
@@ -186,8 +180,15 @@
   text-decoration: underline;
 }
 
+.consequence {
+  margin: 6px 0 0;
+  color: var(--dr-text-muted);
+  font-size: var(--dr-font-size-xs);
+}
+
 .foot {
   display: flex;
+  align-items: center;
   gap: 8px;
   justify-content: flex-end;
   padding: 14px 20px;
@@ -218,4 +219,22 @@
   background: var(--dr-accent);
   color: var(--dr-text-on-accent);
   font-weight: 600;
+}
+
+// El resumen ocupa el hueco de la izquierda del pie y deja los botones donde
+// estaban.
+.summary {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  margin: 0;
+  color: var(--dr-text-muted);
+  font-size: var(--dr-font-size-xs);
+
+  &__missing {
+    color: var(--dr-warning-strong, var(--dr-text));
+    font-weight: 500;
+  }
 }

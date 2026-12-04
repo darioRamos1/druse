@@ -57,6 +57,7 @@ import { ReportBuilder } from '../../features/reports/report-builder/report-buil
 import { ProcedureRunner } from '../../features/query-builder/procedure-runner/procedure-runner';
 import { QueryBuilder } from '../../features/query-builder/query-builder/query-builder';
 import { buildSelect } from '../../features/query-editor/sql-language/sql-writer';
+import { statementScope } from '../../features/query-editor/sql-language/sql-statements';
 import { ResultsPanel } from '../../features/query-results/results-panel/results-panel';
 import {
   CellEdit,
@@ -1115,6 +1116,14 @@ export class AppShell {
     }
 
     const database = this._store.activeTab()?.database ?? session.database;
+
+    // En SQLite la sesión llama a la base por la ruta del archivo, y en el chip
+    // se quedaba en «C:\Users\…» recortado: lo que distingue un archivo de otro
+    // es su nombre. Su esquema es siempre `main`, que no añade nada.
+    if (this.activeEngine() === 'sqlite') {
+      return database.split(/[\\/]/).pop() || database;
+    }
+
     const schemas = this._store.schemaIndex().schemas;
     const only = schemas.length === 1 ? schemas[0] : null;
 
@@ -1124,6 +1133,11 @@ export class AppShell {
   // --- Estado del editor -----------------------------------------------------
   protected readonly cursor = signal<CursorPosition>({ line: 1, column: 1 });
   protected readonly hasSelection = signal(false);
+
+  /** Cuántas instrucciones hay y en cuál está el cursor, para nombrar el alcance. */
+  protected readonly statements = computed(() =>
+    statementScope(this.sql(), this.cursor().line, this.cursor().column),
+  );
 
   /** Motor de la conexión activa; decide el dialecto del editor. */
   protected readonly activeEngine = computed<DatabaseEngine>(

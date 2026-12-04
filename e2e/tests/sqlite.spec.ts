@@ -1108,7 +1108,7 @@ test.describe('SQLite de punta a punta', () => {
 
     await page
       .locator('app-editor-toolbar')
-      .getByRole('button', { name: 'Ejecutar', exact: true })
+      .getByRole('button', { name: 'Ejecutar todo', exact: true })
       .click();
 
     await respuesta;

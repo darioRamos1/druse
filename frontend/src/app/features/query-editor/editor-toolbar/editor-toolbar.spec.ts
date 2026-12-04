@@ -358,6 +358,37 @@ describe('EditorToolbar', () => {
     expect(document).toHaveBeenCalledTimes(1);
   });
 
+  /** Con dos instrucciones, cada botón dice qué manda y adónde, antes de pulsarlo. */
+  it('nombra el alcance y el destino de cada forma de ejecutar', () => {
+    fixture.componentRef.setInput('statementCount', 2);
+    fixture.componentRef.setInput('currentStatement', 2);
+    fixture.componentRef.setInput('connections', [
+      { id: 'c1', name: 'Ventas', environment: 'production', open: true, readOnly: false },
+    ]);
+    fixture.componentRef.setInput('connectionId', 'c1');
+    fixture.detectChanges();
+
+    const run = element().querySelector<HTMLButtonElement>('.run')!;
+    const current = element().querySelector<HTMLButtonElement>('.current')!;
+
+    expect(run.textContent).toContain('Ejecutar todo');
+    expect(run.querySelector('.count')?.textContent).toBe('2');
+    expect(run.title).toContain('las 2 instrucciones');
+    expect(run.title).toContain('Ventas · ventas · public (producción)');
+    expect(current.getAttribute('aria-label')).toBe('Ejecutar instrucción 2 de 2');
+    expect(current.querySelector('.count')?.textContent).toBe('2/2');
+
+    // El destino está pegado a los botones, antes del resto de acciones.
+    const order = [...element().children].map((child) => child.className);
+    expect(order.indexOf('context')).toBeLessThan(order.indexOf('divider'));
+
+    fixture.componentRef.setInput('hasSelection', true);
+    fixture.detectChanges();
+    expect(current.classList).toContain('current--selection');
+    expect(current.querySelector('.count')).toBeNull();
+    expect(current.title).toContain('seleccionado en Ventas');
+  });
+
   it('permite ajustar ambos límites sin ejecutar SQL y devuelve el foco con Escape', () => {
     const rows = vi.fn();
     const timeout = vi.fn();

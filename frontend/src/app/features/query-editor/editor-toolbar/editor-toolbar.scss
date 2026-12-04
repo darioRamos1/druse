@@ -167,6 +167,29 @@
   }
 }
 
+// Cuántas instrucciones manda cada botón: «3» en Ejecutar todo, «2/3» en la del
+// cursor. Va en cifra pequeña para no alargar la barra.
+.count {
+  min-width: 16px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 16%, transparent);
+  font-family: var(--dr-font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 14px;
+  text-align: center;
+}
+
+// Con texto seleccionado, la selección es lo que la persona tiene en la cabeza:
+// su botón se marca para que no se pulse «Ejecutar todo» creyendo que manda solo
+// eso.
+.current--selection {
+  border-color: var(--dr-accent-line);
+  background: var(--dr-accent-tint);
+  color: var(--dr-accent-bright);
+}
+
 .btn {
   display: flex;
   align-items: center;
@@ -430,8 +453,8 @@
   flex: 1;
 }
 
-// El chip de contexto abre el desplegable de bases; su menú se despliega hacia
-// la derecha porque el chip vive en el centro de la barra.
+// El chip de contexto abre el desplegable de bases; vive junto a los botones de
+// ejecutar, al principio de la barra, así que su menú se abre desde la izquierda.
 .context {
   position: relative;
   flex: none;
@@ -439,7 +462,7 @@
   &__menu {
     position: absolute;
     top: calc(100% + 4px);
-    right: 0;
+    left: 0;
     z-index: 20;
     min-width: 160px;
     max-height: 260px;
