@@ -538,41 +538,50 @@
         <!-- novedades:inicio -->
         <div class="news-list">
           <article class="news-entry" aria-labelledby="news-0">
-            <p class="news-meta"><span class="news-version" id="news-0">Druse 1.28.2</span>
-              <time datetime="2026-11-16">16 de noviembre de 2026</time>
+            <p class="news-meta"><span class="news-version" id="news-0">Druse 1.32.0</span>
+              <time datetime="2026-12-04">4 de diciembre de 2026</time>
               <span class="news-current">Versión actual</span></p>
             <ul>
-              <li>Las actualizaciones automáticas de Druse se descargan con una conexión segura al día y se descomprimen sin poder escribir fuera de su carpeta.</li>
+              <li>«Explicar selección»: selecciona parte de una consulta y pide al asistente que la explique; solo se adjunta ese fragmento, con un resumen que revisas antes de enviar.</li>
+              <li>El asistente ofrece «Ayúdame a unir tablas» y un enlace al compositor visual, incluso sin proveedor configurado; Escape lo cierra también desde su botón de la barra.</li>
+              <li>Reportes: con datos sin columnas numéricas, «Comparar categorías» propone contar filas y agrupa por la columna de texto que más se repite.</li>
+              <li>Respaldos: al inspeccionar uno de archivo único se ve cuántas tablas y filas contiene, y en SQLite se muestra el nombre del archivo de origen y se propone una base nueva con ese nombre.</li>
             </ul>
           </article>
           <article class="news-entry" aria-labelledby="news-1">
-            <p class="news-meta"><span class="news-version" id="news-1">Druse 1.28.1</span>
-              <time datetime="2026-11-13">13 de noviembre de 2026</time></p>
+            <p class="news-meta"><span class="news-version" id="news-1">Druse 1.31.14</span>
+              <time datetime="2026-12-04">4 de diciembre de 2026</time></p>
             <ul>
-              <li>Arma reportes con el guardado siempre visible en el editor, abre los ajustes de apariencia cuando los necesites y navega entre conjuntos y tableros en ventanas estrechas.</li>
+              <li>Ajustes: busca un ajuste escribiendo lo que quieres cambiar, como «letra de resultados», y restablece solo el tamaño de la letra de los resultados.</li>
+              <li>El foco del teclado se ve igual en toda la aplicación y vuelve a donde estabas al cerrar el asistente o un menú.</li>
             </ul>
           </article>
           <article class="news-entry" aria-labelledby="news-2">
-            <p class="news-meta"><span class="news-version" id="news-2">Druse 1.28.0</span>
-              <time datetime="2026-11-12">12 de noviembre de 2026</time></p>
+            <p class="news-meta"><span class="news-version" id="news-2">Druse 1.31.13</span>
+              <time datetime="2026-12-03">3 de diciembre de 2026</time></p>
             <ul>
-              <li>Al guardar un tablero como plantilla puedes incluir su identidad de empresa; quien la aplique en otro equipo recibe el logo y los datos, y Druse avisa antes de añadirlos.</li>
+              <li>Importar, respaldar, restaurar y migrar terminan con el mismo resumen junto al botón: de dónde sale, a qué conexión y base va, y qué pasa; y el botón dice lo que hace, como «Restaurar en ventas».</li>
+              <li>Al importar puedes cambiar a qué columna de la tabla va cada una del archivo, y se revisa otra vez sin volver a elegir el archivo.</li>
+              <li>Si una restauración falla o la cancelas, «Volver a la revisión» conserva el archivo, el destino y el nombre de la base nueva.</li>
+              <li>Los pasos y botones de revisión dicen qué revisan: «Revisar columnas», «Inspeccionar respaldo», «Revisar destino».</li>
             </ul>
           </article>
           <article class="news-entry" aria-labelledby="news-3">
-            <p class="news-meta"><span class="news-version" id="news-3">Druse 1.27.0</span>
-              <time datetime="2026-11-12">12 de noviembre de 2026</time></p>
+            <p class="news-meta"><span class="news-version" id="news-3">Druse 1.31.12</span>
+              <time datetime="2026-12-03">3 de diciembre de 2026</time></p>
             <ul>
-              <li>El PDF de un tablero con identidad empieza con el logo y los datos de la empresa, y cada hoja lleva al pie su texto y «Página n de m».</li>
-              <li>Al exportar a Excel, la hoja de resumen empieza con el logo y los datos de la empresa, y al imprimir cada hoja lleva su pie con el número de página.</li>
+              <li>El diseñador de tablas resume junto a «Ver SQL» lo que va a cambiar —columnas nuevas, borradas, índices, claves— antes de que leas el SQL.</li>
+              <li>Desde el diagrama, «Componer consulta» abre el compositor con la tabla marcada y sus vecinas por clave foránea ya unidas.</li>
+              <li>En el lienzo del compositor, las uniones que no siguen ninguna clave de la base se dibujan punteadas, para no confundirlas con las declaradas.</li>
             </ul>
           </article>
           <article class="news-entry" aria-labelledby="news-4">
-            <p class="news-meta"><span class="news-version" id="news-4">Druse 1.26.0</span>
-              <time datetime="2026-11-12">12 de noviembre de 2026</time></p>
+            <p class="news-meta"><span class="news-version" id="news-4">Druse 1.31.11</span>
+              <time datetime="2026-12-03">3 de diciembre de 2026</time></p>
             <ul>
-              <li>Pon a un tablero la identidad de una empresa: su logo, su nombre y sus datos salen en el encabezado, en tema claro y oscuro.</li>
-              <li>El color de marca pasa a los paneles que no eligen otro, con su tono para el tema oscuro, y también al exportar a Excel.</li>
+              <li>En Reportes se ven juntos el último dato válido, el último intento y la próxima actualización, con su zona horaria; si el último intento falló, «Ver por qué» lleva a la causa sin perder los datos buenos.</li>
+              <li>Antes de exportar un tablero, el menú dice de cuándo son sus datos y cómo traer otros más recientes.</li>
+              <li>Los respaldos, restauraciones y traslados tienen «Ver en Actividad», que abre su trabajo marcado en el historial.</li>
             </ul>
           </article>
         </div>
@@ -590,7 +599,7 @@
             <p class="eyebrow">ELIGE CÓMO EMPEZAR</p>
             <h2 id="download-title">Tu próxima consulta<br />empieza con Druse.</h2>
             <p>Instala Druse o descarga el ZIP para ejecutarlo sin instalación. Sin instalar .NET ni Node.js.</p>
-            <p class="availability" id="download-status">Versión 1.28.2 · Windows x64.</p>
+            <p class="availability" id="download-status">Versión 1.32.0 · Windows x64.</p>
           </div>
           <img class="download-logo" src="./assets/druse.png" alt="" width="100" height="100" />
         </div>
@@ -621,8 +630,8 @@
             <h3 id="edition-comunidad">Comunidad</h3>
             <p class="download-edition-description">PostgreSQL, SQL Server, MySQL y SQLite. Sin Oracle ni IBM Informix. La más ligera para empezar.</p>
             <div class="download-edition-actions">
-              <a class="button button-primary" href="https://github.com/darioRamos1/druse/releases/download/v1.28.2/Druse-1.28.2-windows-x86_64-comunidad-setup.exe" aria-label="Instalador para Windows de Comunidad">Instalador para Windows</a>
-              <a class="button button-secondary" href="https://github.com/darioRamos1/druse/releases/download/v1.28.2/Druse-1.28.2-windows-x86_64-comunidad-portable.zip" aria-label="Portable · ZIP de Comunidad">Portable · ZIP</a>
+              <a class="button button-primary" href="https://github.com/darioRamos1/druse/releases/download/v1.32.0/Druse-1.32.0-windows-x86_64-comunidad-setup.exe" aria-label="Instalador para Windows de Comunidad">Instalador para Windows</a>
+              <a class="button button-secondary" href="https://github.com/darioRamos1/druse/releases/download/v1.32.0/Druse-1.32.0-windows-x86_64-comunidad-portable.zip" aria-label="Portable · ZIP de Comunidad">Portable · ZIP</a>
             </div>
           </article>
           <article class="download-edition" aria-labelledby="edition-sin-informix">
@@ -630,8 +639,8 @@
             <h3 id="edition-sin-informix">Sin Informix</h3>
             <p class="download-edition-description">Lo de Comunidad y además Oracle, sin el controlador de IBM Informix.</p>
             <div class="download-edition-actions">
-              <a class="button button-primary" href="https://github.com/darioRamos1/druse/releases/download/v1.28.2/Druse-1.28.2-windows-x86_64-sin-informix-setup.exe" aria-label="Instalador para Windows de Sin Informix">Instalador para Windows</a>
-              <a class="button button-secondary" href="https://github.com/darioRamos1/druse/releases/download/v1.28.2/Druse-1.28.2-windows-x86_64-sin-informix-portable.zip" aria-label="Portable · ZIP de Sin Informix">Portable · ZIP</a>
+              <a class="button button-primary" href="https://github.com/darioRamos1/druse/releases/download/v1.32.0/Druse-1.32.0-windows-x86_64-sin-informix-setup.exe" aria-label="Instalador para Windows de Sin Informix">Instalador para Windows</a>
+              <a class="button button-secondary" href="https://github.com/darioRamos1/druse/releases/download/v1.32.0/Druse-1.32.0-windows-x86_64-sin-informix-portable.zip" aria-label="Portable · ZIP de Sin Informix">Portable · ZIP</a>
             </div>
           </article>
           <article class="download-edition" aria-labelledby="edition-completo">
@@ -639,8 +648,8 @@
             <h3 id="edition-completo">Completa</h3>
             <p class="download-edition-description">Todos los motores de Druse, incluidos Oracle e IBM Informix.</p>
             <div class="download-edition-actions">
-              <a class="button button-primary" href="https://github.com/darioRamos1/druse/releases/download/v1.28.2/Druse-1.28.2-windows-x86_64-completo-setup.exe" aria-label="Instalador para Windows de Completa">Instalador para Windows</a>
-              <a class="button button-secondary" href="https://github.com/darioRamos1/druse/releases/download/v1.28.2/Druse-1.28.2-windows-x86_64-completo-portable.zip" aria-label="Portable · ZIP de Completa">Portable · ZIP</a>
+              <a class="button button-primary" href="https://github.com/darioRamos1/druse/releases/download/v1.32.0/Druse-1.32.0-windows-x86_64-completo-setup.exe" aria-label="Instalador para Windows de Completa">Instalador para Windows</a>
+              <a class="button button-secondary" href="https://github.com/darioRamos1/druse/releases/download/v1.32.0/Druse-1.32.0-windows-x86_64-completo-portable.zip" aria-label="Portable · ZIP de Completa">Portable · ZIP</a>
             </div>
           </article>
         </div>
@@ -662,7 +671,7 @@
             <p>En ambos casos las conexiones y preferencias se guardan en tu perfil de Windows: copiar la carpeta del portable no las traslada.</p>
           </div>
           <p>Los paquetes no tienen firma Authenticode; Windows puede mostrar SmartScreen. Consulta las limitaciones y comprobaciones de cada versión antes de descargar.</p>
-          <p><a href="https://github.com/darioRamos1/druse/releases/tag/v1.28.2">Notas de la versión y comprobaciones</a> · <a href="https://github.com/darioRamos1/druse/releases/download/v1.28.2/SHA256SUMS.txt">Hashes SHA-256</a> · <a href="./primeros-pasos.html">Prueba SQLite de diez minutos</a> · <a href="https://github.com/darioRamos1/druse/blob/main/CODE_SIGNING_POLICY.md">Política de firma</a></p>
+          <p><a href="https://github.com/darioRamos1/druse/releases/tag/v1.32.0">Notas de la versión y comprobaciones</a> · <a href="https://github.com/darioRamos1/druse/releases/download/v1.32.0/SHA256SUMS.txt">Hashes SHA-256</a> · <a href="./primeros-pasos.html">Prueba SQLite de diez minutos</a> · <a href="https://github.com/darioRamos1/druse/blob/main/CODE_SIGNING_POLICY.md">Política de firma</a></p>
         </div>
         <!-- descargas:fin -->
       </section>
