@@ -549,6 +549,8 @@
   "whatsNew.v1_31_1.sqliteFileFirst": "Al registrar SQLite eliges primero el archivo, y su nombre se propone como nombre de la conexión.",
   "whatsNew.v1_31_2.paletteGroups": "La paleta (Ctrl+K) agrupa lo que encuentra en pestañas, comandos, fragmentos, conexiones y tablas.",
   "whatsNew.v1_31_2.paletteHomonyms": "Las tablas con el mismo nombre muestran su conexión, base y esquema junto al nombre, y las pestañas iguales su posición y la primera línea de su SQL.",
+  "whatsNew.v1_31_5.dropTarget": "En el lienzo de consultas, al arrastrar una columna se resalta la fila donde caería, y el círculo para unir columnas es más fácil de acertar.",
+  "whatsNew.v1_31_5.joinSelected": "Al pasar por la etiqueta de una unión se marcan sus dos columnas, y al editarla se ve la igualdad completa mientras la cambias.",
   "whatsNew.v1_31_4.procedureSummary": "Al ejecutar un procedimiento, junto a «Ejecutar» se resume cuántos parámetros van con valor, como NULL u omitidos, y cada parámetro dice si recibe NULL o el valor por omisión.",
   "whatsNew.v1_31_4.runScope": "«Ejecutar todo» y «Ejecutar actual» dicen cuántas instrucciones hay y en cuál está el cursor, y con texto seleccionado se resalta «Ejecutar selección».",
   "whatsNew.v1_31_4.runTarget": "La conexión y la base van junto a los botones de ejecutar, y su descripción avisa si es producción. Con la barra estrecha sigue viéndose que hay una transacción abierta.",

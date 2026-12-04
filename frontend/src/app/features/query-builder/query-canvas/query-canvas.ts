@@ -180,6 +180,52 @@ export class QueryCanvas {
   protected readonly editSource = computed(() =>
     this.editSources().find((box) => box.joinId === this.editing()?.leftJoinId),
   );
+  /**
+   * La igualdad completa de la unión que se edita, tal como quedará al aplicar.
+   *
+   * Los desplegables dicen cada pieza por separado; leída entera —«ur.IdUsuario
+   * = u.Id»— es como se comprueba que se une lo que se quería, sobre todo con
+   * dos apariciones de la misma tabla.
+   */
+  protected readonly editEquality = computed(() => {
+    const edit = this.editing();
+    const source = this.editSource();
+    const target = this.editTarget();
+
+    if (!edit || !source || !target) return '';
+
+    const left = edit.leftColumn || '…';
+    const right = edit.rightColumn || '…';
+
+    return `${source.alias || source.name}.${left} = ${target.alias || target.name}.${right}`;
+  });
+
+  /** La unión bajo el puntero o con el foco en su etiqueta: sus dos filas se marcan. */
+  protected readonly hoveredJoin = signal<number | null>(null);
+
+  /** Filas que hay que marcar por la unión señalada, como `caja|columna`. */
+  protected readonly relatedRows = computed(() => {
+    const id = this.hoveredJoin();
+    const link = id === null ? undefined : this.links().find((item) => item.joinId === id);
+
+    return new Set(
+      link ? [`${link.leftKey}|${link.leftColumn}`, `${link.key}|${link.rightColumn}`] : [],
+    );
+  });
+
+  /**
+   * La fila sobre la que se soltaría lo que se arrastra.
+   *
+   * Sin marca, con filas de 26 px no se sabía si el cable caía en `IdRol` o en la
+   * de al lado hasta soltarlo y leer la condición.
+   */
+  protected readonly dropRow = signal<ColumnEnd | null>(null);
+
+  protected isDropRow(box: CanvasBox, column: string): boolean {
+    const row = this.dropRow();
+    return row?.key === box.key && row.column === column;
+  }
+
   protected readonly validEdit = computed(() => {
     const edit = this.editing();
     return (
@@ -419,6 +465,8 @@ export class QueryCanvas {
     if (drag.kind === 'field' && drag.moved) {
       this.scrollNearEdge(event.clientY);
     }
+    this.dropRow.set(drag.moved ? this.rowUnder(event, drag.from) : null);
+
     if (!drag.moved && Math.hypot(at.x - drag.origin.x, at.y - drag.origin.y) >= DRAG_THRESHOLD) {
       this._drag.set({ ...drag, moved: true });
       if (drag.kind === 'field') this.fieldDrag.emit(true);
@@ -500,6 +548,7 @@ export class QueryCanvas {
     this._drag.set(null);
     this._pointer.set(null);
     this._client.set(null);
+    this.dropRow.set(null);
 
     if (event.type === 'pointercancel') {
       this._moving.set(null);
@@ -558,6 +607,20 @@ export class QueryCanvas {
     if (target) {
       this.join(drag.from, { key: target.dataset['box']!, column: target.dataset['column']! });
     }
+  }
+
+  /** La fila de otra caja que hay bajo el puntero; la de origen no cuenta. */
+  private rowUnder(event: PointerEvent, from: ColumnEnd): ColumnEnd | null {
+    const row = document
+      .elementFromPoint?.(event.clientX, event.clientY)
+      ?.closest<HTMLElement>('[data-box][data-column]');
+    const key = row?.dataset['box'];
+    const column = row?.dataset['column'];
+
+    if (!key || !column || key === from.key) return null;
+
+    const current = this.dropRow();
+    return current?.key === key && current.column === column ? current : { key, column };
   }
 
   /** Todas las posiciones de ahora, para que mover una caja no recoloque las otras. */

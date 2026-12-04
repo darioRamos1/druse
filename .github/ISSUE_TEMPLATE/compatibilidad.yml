@@ -24,7 +24,7 @@ body:
     id: version
     attributes:
       label: Versión y variante de Druse
-      placeholder: '1.31.4 sin Informix'
+      placeholder: '1.31.5 sin Informix'
     validations:
       required: true
 

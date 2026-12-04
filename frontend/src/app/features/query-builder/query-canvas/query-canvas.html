@@ -11,7 +11,12 @@
   <div class="surface" #surface [style.width.px]="size().width" [style.height.px]="size().height">
     <svg class="wires" [attr.width]="size().width" [attr.height]="size().height" aria-hidden="true">
       @for (link of drawn(); track link.joinId) {
-        <path class="wire" [class.is-broken]="link.broken" [attr.d]="link.path" />
+        <path
+          class="wire"
+          [class.is-broken]="link.broken"
+          [class.is-selected]="link.joinId === editing()?.joinId || link.joinId === hoveredJoin()"
+          [attr.d]="link.path"
+        />
       }
       @if (ghost(); as path) {
         <path class="wire wire--ghost" [attr.d]="path" />
@@ -27,6 +32,12 @@
         [attr.aria-label]="('canvas.editJoin' | t: { table: link.joinId }) + ' · ' + link.condition"
         [title]="link.condition + ' · ' + ('canvas.editJoinHint' | t)"
         [class.is-broken]="link.broken"
+        [class.is-selected]="link.joinId === editing()?.joinId"
+        [attr.aria-pressed]="link.joinId === editing()?.joinId"
+        (mouseenter)="hoveredJoin.set(link.joinId)"
+        (mouseleave)="hoveredJoin.set(null)"
+        (focus)="hoveredJoin.set(link.joinId)"
+        (blur)="hoveredJoin.set(null)"
         [style.left.px]="link.mid.x"
         [style.top.px]="link.mid.y"
         translate="no"
@@ -93,6 +104,8 @@
             [class.row--pk]="column.isPrimaryKey"
             [class.row--linked]="box.linked.has(column.name)"
             [class.row--editing]="(box.key === editSource()?.key && column.name === editing()?.leftColumn) || (box.key === editTarget()?.key && column.name === editing()?.rightColumn)"
+            [class.row--related]="relatedRows().has(box.key + '|' + column.name)"
+            [class.row--target]="isDropRow(box, column.name)"
             [attr.data-box]="box.key"
             [attr.data-column]="column.name"
           >
@@ -181,6 +194,9 @@
     (keydown.escape)="closeEditor($event)"
   >
     <strong>{{ 'canvas.editJoinTitle' | t }}</strong>
+    <code class="join-editor__equality" translate="no" aria-live="polite">{{
+      editEquality()
+    }}</code>
     <div class="join-editor__fields">
       <label
         >{{ 'canvas.sourceTable' | t }}

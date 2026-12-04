@@ -1694,6 +1694,35 @@ describe('QueryBuilder', () => {
       expect(sqlOf(fixture)).not.toContain('ON [t1].[name] = [t2].[name]');
     });
 
+    it('la unión que se edita se marca y dice su igualdad completa mientras cambia', async () => {
+      const fixture = await onCanvas();
+      await addCustomers(fixture);
+      const element = fixture.nativeElement as HTMLElement;
+      const label = element.querySelector<HTMLButtonElement>('.wire-label')!;
+
+      // Señalar la etiqueta marca las dos filas que une, antes de abrir nada.
+      label.dispatchEvent(new Event('mouseenter'));
+      fixture.detectChanges();
+      expect(element.querySelectorAll('.row--related')).toHaveLength(2);
+      label.dispatchEvent(new Event('mouseleave'));
+      fixture.detectChanges();
+      expect(element.querySelectorAll('.row--related')).toHaveLength(0);
+
+      label.click();
+      fixture.detectChanges();
+      const equality = () => element.querySelector('.join-editor__equality')!.textContent!.trim();
+      expect(label.classList).toContain('is-selected');
+      expect(label.getAttribute('aria-pressed')).toBe('true');
+      expect(element.querySelector('.wire.is-selected')).not.toBeNull();
+      expect(equality()).toBe('t0.id = t1.id');
+
+      const select = element.querySelectorAll<HTMLSelectElement>('.join-editor select')[2];
+      select.value = 'name';
+      select.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+      expect(equality()).toBe('t0.id = t1.name');
+    });
+
     it('cancelar la edición de la unión conserva el SQL y Escape conserva el compositor', async () => {
       const fixture = await onCanvas();
       await addCustomers(fixture);

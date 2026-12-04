@@ -549,6 +549,8 @@
   "whatsNew.v1_31_1.sqliteFileFirst": "When registering SQLite you choose the file first, and its name is suggested as the connection name.",
   "whatsNew.v1_31_2.paletteGroups": "The palette (Ctrl+K) groups what it finds into tabs, commands, snippets, connections and tables.",
   "whatsNew.v1_31_2.paletteHomonyms": "Tables with the same name show their connection, database and schema next to the name, and identical tabs show their position and the first line of their SQL.",
+  "whatsNew.v1_31_5.dropTarget": "In the query canvas, dragging a column highlights the row it would land on, and the circle for joining columns is easier to hit.",
+  "whatsNew.v1_31_5.joinSelected": "Hovering a join's label marks its two columns, and while editing it you see the full equality as you change it.",
   "whatsNew.v1_31_4.procedureSummary": "When running a procedure, a summary next to “Run” counts the parameters passed with a value, as NULL or omitted, and each parameter says whether it gets NULL or its default.",
   "whatsNew.v1_31_4.runScope": "“Run all” and “Run current” show how many statements there are and which one holds the cursor, and “Run selection” stands out when text is selected.",
   "whatsNew.v1_31_4.runTarget": "The connection and database sit next to the run buttons, and their description warns when it is production. On a narrow toolbar an open transaction still shows.",
