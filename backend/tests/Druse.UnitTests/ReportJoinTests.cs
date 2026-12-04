@@ -58,6 +58,27 @@ public sealed class ReportJoinTests
     }
 
     [Fact]
+    public void EnseñaLasPrimerasFilasSinParejaDeCadaLado()
+    {
+        var enero = new DateOnly(2026, 1, 1);
+        var febrero = new DateOnly(2026, 2, 1);
+        var sales = Data(
+            [[enero, "05001", 80m], [enero, "08001", 100m], [enero, "11001", 40m], [febrero, null, 20m]]);
+        var goals = Data(
+            [[enero, "05001", 100m], [enero, "08001", 200m], [febrero, "05001", 200m], [febrero, null, 10m]]);
+
+        var result = ReportJoin.Combine(sales, goals, Keys, ReportJoinKind.Inner, CancellationToken.None);
+
+        // Las filas van con las columnas de su fuente y en su orden, también en
+        // una unión interior, que no las incluye en el resultado.
+        Assert.Equal(["11001", null], result.UnmatchedLeftSample.Select(row => row[1]));
+        Assert.Equal(40m, result.UnmatchedLeftSample[0][2]);
+        Assert.Equal([febrero, febrero], result.UnmatchedRightSample.Select(row => row[0]));
+        Assert.Equal(["05001", null], result.UnmatchedRightSample.Select(row => row[1]));
+        Assert.Equal(result.UnmatchedRightRows, result.UnmatchedRightSample.Count);
+    }
+
+    [Fact]
     public void UnePorMesYMunicipioYCuentaLosRegistrosSinCoincidencia()
     {
         var enero = new DateOnly(2026, 1, 1);

@@ -451,17 +451,72 @@
                       <dt>{{ 'reports.join.matched' | t }}</dt>
                       <dd>{{ count(joined.matchedRows) }}</dd>
                     </div>
+                    <!--
+                      Los contadores sin pareja abren una muestra de esas filas:
+                      saber cuántas no cruzan sirve de poco sin ver cuáles.
+                    -->
                     <div>
                       <dt>{{ 'reports.join.unmatchedLeft' | t: { alias: sources()[0].alias } }}</dt>
-                      <dd>{{ count(joined.unmatchedLeftRows) }}</dd>
+                      <dd>
+                        {{ count(joined.unmatchedLeftRows) }}
+                        @if (hasUnmatchedSample('left')) {
+                          <button
+                            type="button"
+                            class="summary__open"
+                            [attr.aria-pressed]="unmatched() === 'left'"
+                            (click)="toggleUnmatched('left')"
+                          >
+                            {{
+                              (unmatched() === 'left' ? 'reports.join.hideRows' : 'reports.join.showRows')
+                                | t
+                            }}
+                          </button>
+                        }
+                      </dd>
                     </div>
                     <div>
                       <dt>
                         {{ 'reports.join.unmatchedRight' | t: { alias: sources()[1].alias } }}
                       </dt>
-                      <dd>{{ count(joined.unmatchedRightRows) }}</dd>
+                      <dd>
+                        {{ count(joined.unmatchedRightRows) }}
+                        @if (hasUnmatchedSample('right')) {
+                          <button
+                            type="button"
+                            class="summary__open"
+                            [attr.aria-pressed]="unmatched() === 'right'"
+                            (click)="toggleUnmatched('right')"
+                          >
+                            {{
+                              (unmatched() === 'right'
+                                ? 'reports.join.hideRows'
+                                : 'reports.join.showRows'
+                              ) | t
+                            }}
+                          </button>
+                        }
+                      </dd>
                     </div>
                   </dl>
+                  @if (unmatchedSample(); as sample) {
+                    <section class="unmatched" [attr.aria-label]="'reports.join.unmatchedTitle' | t: { alias: sample.alias, shown: sample.rows.length, total: sample.total }">
+                      <p class="unmatched__title">
+                        {{
+                          'reports.join.unmatchedTitle'
+                            | t: { alias: sample.alias, shown: sample.rows.length, total: sample.total }
+                        }}
+                        <button type="button" class="button" (click)="unmatched.set(null)">
+                          {{ 'reports.join.backToCombined' | t }}
+                        </button>
+                      </p>
+                      <ng-container
+                        *ngTemplateOutlet="
+                          table;
+                          context: { columns: sample.columns, rows: sample.rows, repeated: [] }
+                        "
+                      />
+                    </section>
+                  }
                   @if (joined.isSample) {
                     <p class="banner banner--warning">{{ 'reports.join.sample' | t }}</p>
                   }
@@ -476,16 +531,18 @@
                       </p>
                     </div>
                   }
-                  <ng-container
-                    *ngTemplateOutlet="
-                      table;
-                      context: {
-                        columns: joined.columns,
-                        rows: joined.sampleRows,
-                        repeated: joined.repeatedColumns,
-                      }
-                    "
-                  />
+                  @if (!unmatchedSample()) {
+                    <ng-container
+                      *ngTemplateOutlet="
+                        table;
+                        context: {
+                          columns: joined.columns,
+                          rows: joined.sampleRows,
+                          repeated: joined.repeatedColumns,
+                        }
+                      "
+                    />
+                  }
                 }
               } @else {
                 <p class="placeholder">{{ 'reports.noPreview' | t }}</p>

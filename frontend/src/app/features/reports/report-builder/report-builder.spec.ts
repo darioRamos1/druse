@@ -281,6 +281,8 @@ describe('ReportBuilder', () => {
         matchedRows: 2,
         unmatchedLeftRows: 1,
         unmatchedRightRows: 0,
+        unmatchedLeftSample: [['11001', null]],
+        unmatchedRightSample: [],
         repeatedColumns: ['derecha.meta'],
         isSample: false,
       },
@@ -293,6 +295,21 @@ describe('ReportBuilder', () => {
     expect(el('.diagnostic--warning').textContent).toContain('Fuente 2.meta');
     expect(el('th.is-repeated').textContent).toContain('Fuente 2.meta');
     expect(el('th').textContent).toContain('Fuente 1.municipio');
+
+    // El contador sin pareja abre esas filas, con las columnas de su fuente; el
+    // de la derecha, sin filas que enseñar, no ofrece nada.
+    const abrir = [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('.summary__open'),
+    ];
+    expect(abrir).toHaveLength(1);
+    abrir[0].click();
+    fixture.detectChanges();
+    expect(el('.unmatched__title').textContent).toContain('La fila sin pareja de Fuente 1');
+    expect(el('.unmatched td').textContent).toContain('11001');
+    expect(el('.unmatched thead').textContent).toContain('municipio');
+    botón('Volver a la combinación').click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.unmatched')).toBeNull();
   });
 
   it('pregunta antes de cerrar con cambios sin guardar', async () => {

@@ -76,6 +76,12 @@ public sealed record ReportJoinPreview
 
     public int UnmatchedRightRows { get; init; }
 
+    /// <summary>Las primeras filas de la primera fuente que no encontraron pareja.</summary>
+    public IReadOnlyList<IReadOnlyList<object?>> UnmatchedLeftSample { get; init; } = [];
+
+    /// <summary>Las primeras filas de la segunda fuente que no se usaron.</summary>
+    public IReadOnlyList<IReadOnlyList<object?>> UnmatchedRightSample { get; init; } = [];
+
     public IReadOnlyList<string> RepeatedColumns { get; init; } = [];
 
     /// <summary>Alguna fuente quedó truncada: el cruce es una muestra y no se puede guardar.</summary>
@@ -156,6 +162,8 @@ public sealed class ReportDatasetPreviewService(
                 UnmatchedLeftRows = result.UnmatchedLeftRows,
                 UnmatchedRightRows = result.UnmatchedRightRows,
                 RepeatedColumns = result.RepeatedColumns,
+                UnmatchedLeftSample = result.UnmatchedLeftSample,
+                UnmatchedRightSample = result.UnmatchedRightSample,
                 IsSample = isSample,
             };
         }

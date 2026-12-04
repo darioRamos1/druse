@@ -103,6 +103,10 @@ export interface ReportJoinPreview {
   readonly matchedRows: number;
   readonly unmatchedLeftRows: number;
   readonly unmatchedRightRows: number;
+  /** Hasta veinte filas de la primera fuente sin pareja, con sus columnas. */
+  readonly unmatchedLeftSample?: readonly (readonly ReportValue[])[];
+  /** Hasta veinte filas de la segunda fuente que no se usaron. */
+  readonly unmatchedRightSample?: readonly (readonly ReportValue[])[];
   readonly repeatedColumns: readonly string[];
   readonly isSample: boolean;
 }
