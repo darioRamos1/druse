@@ -10,8 +10,8 @@
 
 | Campo | Valor |
 | --- | --- |
-| Última sesión | **057** — 2026-09-22 |
-| Fase activa | **Druse en varios idiomas** (`docs/planes/plan-idiomas.md`): **fase 1 cerrada** en la 057 —la interfaz entera sale del catálogo, 1 585 claves, inglés al 100 %— y **fase 2 empezada**: el backend manda la clave del mensaje y no el texto, con los tres validadores y la sesión, el motor y el túnel migrados. **Migración de datos entre tablas:** fases 1, 2 y 3 cerradas; la **4** cerrada: la pasada de varias tablas, lo que cada tabla hace distinto y las migraciones guardadas (ver «Qué toca retomar»). **Respaldos y restauración:** Fases A–E cerradas. La **F** tiene backend, interfaz, CSV, selector de archivos, restaurar en una base nueva y **el ciclo entero por HTTP en los cuatro motores**; le falta repetir a mano el respaldo real que encontró el error de los índices de expresión. **Motores nuevos:** plan escrito (`docs/planes/plan-nuevos-motores.md`), **fase 0 cerrada** en la 048 —las fugas de dialecto que se le escapaban a un motor nuevo— **fase 1 cerrada** en la 049 —Oracle— y **fase 2 cerrada** en la 050 —SQLite—. El plan de motores nuevos queda cerrado: **seis motores sobre el mismo contrato**; en la **052** se cerró lo que SQLite dejaba declarado y sin resolver —la reconstrucción de una tabla ya no se lleva sus disparadores, sus condiciones, las vistas que la miraban ni las filas de las tablas hijas—, en la **053** que tampoco rompa a las tablas que la referencian, y en la **054** que **lo rechazado se pueda ir a ver**: con el motivo viaja la consulta que enseña las filas culpables, y en la **055** lo que le quedaba a Oracle —**un guion con varias instrucciones se ejecuta entero**, que era trabajo de Druse y no del proveedor— más las pruebas que el plan pedía en su §9, que destaparon el aviso de fechas que le faltaba a SQLite. **Diagramas entidad-relación:** plan escrito y **Fase A** (lectura del catálogo en lote, cuatro motores) y **Fase B** (colocación determinista y lienzo) implementadas; falta cerrar la A contra los cuatro motores y ver el barrido de capturas |
+| Última sesión | **058** — 2026-12-03 |
+| Fase activa | **Plan de experiencia de usuario** (`docs/planes/plan-ux-ui-druse-2026-12-03.md`): tareas **01 a 13 implementadas** en la rama `claude/orquestar`, versiones **1.31.0 a 1.31.13**; quedan la **14** y la **15** y los restos de la 07 y la 09 (ver «Lo que deja abierta la 058»). Antes de eso: **Druse en varios idiomas** (`docs/planes/plan-idiomas.md`): **fase 1 cerrada** en la 057 —la interfaz entera sale del catálogo, 1 585 claves, inglés al 100 %— y **fase 2 empezada**: el backend manda la clave del mensaje y no el texto, con los tres validadores y la sesión, el motor y el túnel migrados. **Migración de datos entre tablas:** fases 1, 2 y 3 cerradas; la **4** cerrada: la pasada de varias tablas, lo que cada tabla hace distinto y las migraciones guardadas (ver «Qué toca retomar»). **Respaldos y restauración:** Fases A–E cerradas. La **F** tiene backend, interfaz, CSV, selector de archivos, restaurar en una base nueva y **el ciclo entero por HTTP en los cuatro motores**; le falta repetir a mano el respaldo real que encontró el error de los índices de expresión. **Motores nuevos:** plan escrito (`docs/planes/plan-nuevos-motores.md`), **fase 0 cerrada** en la 048 —las fugas de dialecto que se le escapaban a un motor nuevo— **fase 1 cerrada** en la 049 —Oracle— y **fase 2 cerrada** en la 050 —SQLite—. El plan de motores nuevos queda cerrado: **seis motores sobre el mismo contrato**; en la **052** se cerró lo que SQLite dejaba declarado y sin resolver —la reconstrucción de una tabla ya no se lleva sus disparadores, sus condiciones, las vistas que la miraban ni las filas de las tablas hijas—, en la **053** que tampoco rompa a las tablas que la referencian, y en la **054** que **lo rechazado se pueda ir a ver**: con el motivo viaja la consulta que enseña las filas culpables, y en la **055** lo que le quedaba a Oracle —**un guion con varias instrucciones se ejecuta entero**, que era trabajo de Druse y no del proveedor— más las pruebas que el plan pedía en su §9, que destaparon el aviso de fechas que le faltaba a SQLite. **Diagramas entidad-relación:** plan escrito y **Fase A** (lectura del catálogo en lote, cuatro motores) y **Fase B** (colocación determinista y lienzo) implementadas; falta cerrar la A contra los cuatro motores y ver el barrido de capturas |
 | Fases 0–6 | ✅ Cerradas. |
 | Fase 7 | 🟡 **11/12.** El ciclo de instalación está probado sobre este equipo; solo falta arrancar en una máquina sin herramientas de desarrollo. |
 | Fase 8 | ✅ **7/7.** Tres motores sobre el mismo contrato y primera beta preparada. |
@@ -26,6 +26,39 @@
 | Integración continua | 🟢 **Vuelve a correr** (23 de septiembre): el flujo `comunidad` tarda unos veinte minutos y es el que decide si un PR puede entrar. Fue quien cazó que el grupo de dependencias del backend no restauraba y que el expediente de terceros exige la versión exacta. Lo de antes, por si vuelve: 🔴 **Parada, y no por el código.** GitHub aborta los jobs en dos segundos: «recent account payments have failed or your spending limit needs to be increased». Hasta resolver la facturación, ningún PR podrá pasar los checks. Lo que sí cambió en la **041**: cuando vuelva a correr, **ejecutará pruebas de verdad** —hasta ahora el job del backend terminaba en verde sin ejecutar ninguna—, y publicar exige que el commit tenga su ejecución de CI en verde. |
 
 ### Qué toca retomar en la próxima sesión
+
+#### Lo que deja abierta la 058 (plan de experiencia de usuario)
+
+El plan vive en `docs/planes/plan-ux-ui-druse-2026-12-03.md`; su tabla «Avance»
+dice qué se hizo en cada tarea y qué se comprobó. Se trabaja una tarea cada vez,
+y el usuario aprueba la siguiente con «Sí, la NN».
+
+0. **Nada está subido.** La rama `claude/orquestar` lleva **16 commits por
+   delante de `origin/claude/orquestar`** (de `518c0a5` a `582c5ad`), uno por
+   tarea, cada uno con su versión y sus novedades. No se ha empujado ni abierto
+   PR porque nadie lo pidió. En el árbol quedan `.codex/` y
+   `.claude/launch.json` sin seguimiento: no son de este trabajo y no se tocan.
+1. **La tarea 14** —preferencias, atajos y accesibilidad—: buscar ajustes por
+   intención («letra de resultados»), foco visible y nombres accesibles
+   uniformes, el foco vuelve al cerrar paneles, y probar etiquetas largas, los
+   dos temas y la escala al 125 %. Es la siguiente.
+2. **La tarea 15** —landing, descarga y primera prueba—: orientar la descarga
+   por motor y forma de instalación, enlazar la guía de SQLite al elegir, y
+   separar en la página de BI lo publicado de lo previsto.
+3. **Restos de tareas ya hechas:** de la 07, «Explicar selección» y «Ayudarme a
+   unir tablas»; de la 09, «Contar filas» a mano; los casos A y B de MySQL y la
+   pasada con teclado a 900 px. Y del plan, la **Entrega 0** (línea base) y la
+   prueba con personas.
+4. **E2E sin ejecutar.** La 13 cambió nombres de botones y pasos («Revisar
+   columnas», «Inspeccionar respaldo», «Revisar destino», «3. Formato y
+   destino»). `migracion.spec.ts` y `barrido.spec.ts` ya usan los nombres nuevos,
+   pero necesitan contenedores y no se corrieron; la de importar de
+   `sqlite.spec.ts` sí pasó. Los únicos contenedores levantados eran los de
+   Prima, que no son de Druse y no se tocan.
+5. **Un fallo visto y no arreglado:** al inspeccionar para restaurar un respaldo
+   de SQLite, «Contenido» dice «0 tablas · 0 filas» aunque trae dos tablas, y
+   «Origen» enseña la ruta entera del archivo `.db`. Ya estaba antes de la 13.
+
 
 #### Lo primero, desbloquear el actualizador
 
@@ -470,7 +503,15 @@ levantada lo que se vea en pantalla, y actualiza el plan y esta bitácora.
 
 ### Lo primero de la próxima sesión
 
-Elige uno y dilo antes de empezar:
+**Lo que se dejó a medias el 3 de diciembre:** seguir el plan de experiencia de
+usuario por la **tarea 14** (ver «Lo que deja abierta la 058»). Cada tarea se
+cierra igual: subir la versión con `subir-version.ps1 -Parte patch` (con
+`pwsh`), novedades en es y en, `tsc`, `check-i18n`, `ng test` con
+`NODE_OPTIONS=--no-experimental-webstorage`, comprobarlo en Chromium con una e2e
+temporal `zz-tmp-*.spec.ts` sobre un SQLite creado con `node:sqlite` (y borrarla
+después), anotar la fila en la tabla «Avance» del plan y un commit por tarea.
+
+Si no, elige uno y dilo antes de empezar:
 
 - **Los ~51 avisos de SonarQube.** Solo se ven desde el editor del usuario:
   pídele el panel de problemas pegado, por bloques. Se cerraron ya los cinco de
@@ -535,6 +576,40 @@ Pendiente de verificar cuando toque: Docker (pruebas de integración con contene
 ---
 
 ## 5. Registro de sesiones
+
+### Sesión 058 — 2026-12-03 · El plan de experiencia de usuario, de la 04 a la 13
+
+Se trabajó el plan `docs/planes/plan-ux-ui-druse-2026-12-03.md` tarea a tarea,
+cada una con su versión de parche, sus novedades y su commit en
+`claude/orquestar`. Las 01 a 03 ya estaban de antes.
+
+| Tarea | Versión | Commit | Qué cambió |
+| --- | --- | --- | --- |
+| 04 Editor y procedimientos | 1.31.4 | `d1f40c9` | Alcance y destino junto a «Ejecutar», resumen de parámetros al llamar un procedimiento |
+| 05 Uniones en el lienzo | 1.31.5 | `63808f8` | Unión señalada con sus dos filas y fila receptora al arrastrar |
+| 06 Exportar | 1.31.6 | `291834d` | Filas visibles, selección o consulta completa, diciendo cuál relee la base |
+| 07 Errores | 1.31.7 | `ec16e6f` | Explicación sin IA de los fallos comunes y vuelta al sitio del fallo |
+| 08 Combinar fuentes | 1.31.8 | `63687fe` | Ver las filas sin pareja de cada fuente |
+| 09 Reportes | 1.31.9 | `768a521` | Empezar por lo que se quiere ver y decir qué guarda cada botón |
+| 10 Tableros | 1.31.10 | `4e88c69` | Ruta Tablero › Página › Panel, miniatura de plantillas, resumen antes de exportar |
+| 11 Programación y Actividad | 1.31.11 | `8008dd6` | Último dato válido, último intento y programación juntos; «Ver en Actividad» |
+| 12 Tablas y diagrama | 1.31.12 | `7addf03` | Resumen de cambios junto a «Ver SQL», componer consulta desde el diagrama, uniones solo de la consulta punteadas |
+| 13 Asistentes | 1.31.13 | `582c5ad` | Resumen Origen/Destino/Qué pasa junto al botón, mapeo de importación corregible, volver a la revisión al restaurar |
+
+Al cerrar: **1 542 pruebas del frontend en verde**, `tsc` y `check-i18n`
+limpios. Cada tarea se vio en Chromium con una e2e temporal sobre SQLite.
+
+Dos cosas que conviene recordar:
+
+- **Las capturas cazan lo que las pruebas no.** En la 13 el resumen de restaurar
+  decía «Sustituye 2 tablas» cuando el aviso de la misma pantalla explica que lo
+  que existe no se borra y que la restauración se para si choca. Se corrigió
+  antes del commit. También decía «con 0 filas hoy» cuando SQLite no da
+  recuento: sin recuento, no se afirma una cifra.
+- **El backend ya admitía un mapeo propio al importar** (`mappings` en el
+  formulario, `ImportService.Resolve`); solo faltaba que el frontend lo mandara.
+  Ahora `ImportOptions.mappings` viaja y cuenta al decidir si lo revisado
+  autoriza importar.
 
 ### Sesión 057 — 2026-09-22 · Druse deja de estar escrita en español
 
