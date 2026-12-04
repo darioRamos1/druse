@@ -116,11 +116,14 @@ describe('ReportBuilder', () => {
       imports: [ReportBuilder],
       providers: [
         { provide: ApplicationGateway, useValue: gateway },
-        { provide: WorkspaceStore, useValue: {
-          connections: perfiles,
-          engines: signal([]),
-          secretStore: signal(null),
-        } },
+        {
+          provide: WorkspaceStore,
+          useValue: {
+            connections: perfiles,
+            engines: signal([]),
+            secretStore: signal(null),
+          },
+        },
       ],
     }).compileComponents();
 
@@ -143,7 +146,7 @@ describe('ReportBuilder', () => {
     fixture.detectChanges();
     const dialog = () => el<HTMLElement>('app-connection-dialog');
     expect(dialog()).toBeTruthy();
-    document.dispatchEvent(new KeyboardEvent('keydown', {key:'Escape', bubbles:true}));
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     fixture.detectChanges();
     expect(dialog()).toBeNull();
     expect(el<HTMLInputElement>('.head__name').value).toBe('Usuarios por rol');
@@ -151,12 +154,22 @@ describe('ReportBuilder', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     const created: SavedConnection = {
-      id: 'nuevo', name: 'Metas', engine: 'sqlserver', database: 'metas',
-      host: 'localhost', port: 1433, username: 'analista', authentication: 'password',
-      environment: 'testing', readOnly: true, hasStoredPassword: false, sslMode: 'prefer',
+      id: 'nuevo',
+      name: 'Metas',
+      engine: 'sqlserver',
+      database: 'metas',
+      host: 'localhost',
+      port: 1433,
+      username: 'analista',
+      authentication: 'password',
+      environment: 'testing',
+      readOnly: true,
+      hasStoredPassword: false,
+      sslMode: 'prefer',
     };
     perfiles.set([conexion, { ...conexion, ...created }]);
-    const child = fixture.debugElement.query(By.directive(ConnectionDialog)).componentInstance as ConnectionDialog;
+    const child = fixture.debugElement.query(By.directive(ConnectionDialog))
+      .componentInstance as ConnectionDialog;
     child.registered.emit(created);
     child.closed.emit();
     await asentar();
@@ -299,7 +312,9 @@ describe('ReportBuilder', () => {
     // El contador sin pareja abre esas filas, con las columnas de su fuente; el
     // de la derecha, sin filas que enseñar, no ofrece nada.
     const abrir = [
-      ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('.summary__open'),
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+        '.summary__open',
+      ),
     ];
     expect(abrir).toHaveLength(1);
     abrir[0].click();

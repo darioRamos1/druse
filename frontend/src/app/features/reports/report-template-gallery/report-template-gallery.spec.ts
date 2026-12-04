@@ -182,6 +182,9 @@ describe('ReportTemplateGallery', () => {
 
     expect(botón('Crear copia').disabled).toBe(true);
     expect(texto()).toContain('Falta elegir columna para: venta.');
+    expect(todos('.fields__row.is-missing .fields__missing')[0].textContent).toContain(
+      'Elige una columna',
+    );
 
     venta.value = 'monto_total';
     venta.dispatchEvent(new Event('change'));
@@ -196,6 +199,16 @@ describe('ReportTemplateGallery', () => {
         identity: null,
       },
     ]);
+  });
+
+  it('cada plantilla lleva una miniatura con lo que dibuja', async () => {
+    await crear(['Report', 'Panel'], 'ds-pedidos');
+
+    const bloques = todos('.card .thumb__block');
+
+    expect(bloques.length).toBeGreaterThan(0);
+    expect(bloques[0].getAttribute('data-visual')).toBe('Bar');
+    expect(todos('.card .thumb')[0].getAttribute('aria-hidden')).toBe('true');
   });
 
   it('pide actualizar un conjunto que no tiene datos guardados', async () => {

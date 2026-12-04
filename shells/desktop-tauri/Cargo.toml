@@ -1,6 +1,6 @@
 [package]
 name = "druse"
-version = "1.31.9"
+version = "1.31.10"
 description = "Cliente de bases de datos de escritorio"
 authors = ["Darío Ramos"]
 license = "GPL-3.0-only"

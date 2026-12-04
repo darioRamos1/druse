@@ -10,6 +10,7 @@ import {
   missingFields,
   panelLayout,
   parseTemplate,
+  templateThumbnail,
   proposeAssignment,
   templateBytes,
   templateFileName,
@@ -529,6 +530,40 @@ describe('report-template-model', () => {
       categoria: 'region',
       fecha: 'fecha_pedido',
     });
+  });
+
+  it('la miniatura dibuja la primera página a escala, o el reporte a lo ancho', () => {
+    const inicial = goalStarter({
+      name: 'Seguimiento',
+      description: 'Una cifra contra su meta',
+      page: 'Resumen',
+      indicator: 'Cumplimiento',
+      byCategory: 'Por categoría',
+      overTime: 'En el tiempo',
+      detail: 'Detalle',
+      dateFilter: 'Fecha',
+      categoryFilter: 'Categoría',
+    });
+    const bloques = templateThumbnail(inicial);
+    const panelesDeLaPrimera = inicial.layout!.pages[0].panels;
+
+    expect(bloques).toHaveLength(Math.min(panelesDeLaPrimera.length, 6));
+    expect(bloques[0]).toEqual({
+      visual: inicial.reports.find((report) => report.key === panelesDeLaPrimera[0].report)!.visual,
+      width: panelesDeLaPrimera[0].width,
+      height: panelesDeLaPrimera[0].height,
+    });
+
+    const suelto = {
+      ...inicial,
+      scope: 'Report' as const,
+      layout: null,
+      reports: [inicial.reports[0]],
+    };
+
+    expect(templateThumbnail(suelto)).toEqual([
+      { visual: inicial.reports[0].visual, width: 12, height: 4 },
+    ]);
   });
 
   it('propone un nombre de archivo sin caracteres prohibidos', () => {

@@ -372,6 +372,58 @@
 
 // --- Inspector ---------------------------------------------------------------------
 
+/* «Tablero › Página › Panel»: dónde se está y atajo a cada sección. */
+.trail {
+  // Se pega al borde real: con `top: 0` quedaría bajo el relleno del inspector
+  // y por encima asomaría lo que se desplaza.
+  position: sticky;
+  top: -14px;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  margin: -14px -14px 0;
+  padding: 9px 14px;
+  border-bottom: 1px solid var(--dr-border);
+  background: var(--dr-surface-panel);
+
+  &__step {
+    max-width: 150px;
+    overflow: hidden;
+    padding: 2px 5px;
+    border: 0;
+    border-radius: var(--dr-radius-xs);
+    background: transparent;
+    color: var(--dr-text-secondary);
+    font: inherit;
+    font-size: 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: pointer;
+
+    &:hover,
+    &:focus-visible {
+      background: var(--dr-surface-hover);
+      color: var(--dr-text);
+    }
+
+    &[aria-current='location'] {
+      color: var(--dr-text);
+      font-weight: 600;
+    }
+  }
+
+  &__sep {
+    color: var(--dr-text-tertiary);
+  }
+}
+
+.inspector .section {
+  // Que la ruta, pegada arriba y a veces en dos líneas, no tape el título de la sección.
+  scroll-margin-top: 80px;
+}
+
 .section--first {
   padding-top: 0;
   border-top: 0;
@@ -525,10 +577,27 @@
     }
   }
 
-  &__hint {
-    margin: 4px 10px 6px;
+  &__summary {
+    max-width: 280px;
+    margin: 4px 0 2px;
+    padding: 8px 10px 6px;
+    border-top: 1px solid var(--dr-border-subtle);
     color: var(--dr-text-tertiary);
     font-size: 11px;
     line-height: 1.4;
+
+    p,
+    ul {
+      margin: 0 0 4px;
+    }
+
+    ul {
+      padding-left: 14px;
+    }
+
+    strong {
+      color: var(--dr-text-secondary);
+      font-weight: 600;
+    }
   }
 }

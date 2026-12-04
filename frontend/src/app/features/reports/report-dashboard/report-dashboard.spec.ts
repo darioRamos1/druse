@@ -465,6 +465,24 @@ describe('ReportDashboard', () => {
     expect(todos('.panel')[0].querySelector('.panel__description')).toBeNull();
   });
 
+  it('el inspector dice si se edita el tablero, la página o un panel', async () => {
+    await crear(tablero(conTresPaneles));
+    botón('Editar diseño').click();
+    fixture.detectChanges();
+
+    const ruta = () => el('.trail').textContent?.replace(/\s+/g, ' ').trim();
+
+    expect(ruta()).toMatch(/^Tablero › Página «.+»$/);
+    expect(el('.trail [aria-current="location"]').textContent).toContain('Página');
+    expect(el('[data-section="page"] .section__title').textContent).toContain('Página «');
+
+    todos('.panel')[0].click();
+    fixture.detectChanges();
+
+    expect(ruta()).toContain('› Panel «Ventas por municipio»');
+    expect(el('.trail [aria-current="location"]').textContent).toContain('Panel');
+  });
+
   it('el panel dice de dónde hereda su color y deja volver a lo heredado', async () => {
     await crear(
       tablero({
@@ -773,6 +791,8 @@ describe('ReportDashboard', () => {
     botón('Exportar').click();
     fixture.detectChanges();
     expect(el('.menu').textContent).toContain('Se exporta con los filtros activos.');
+    expect(el('.menu__summary').textContent).toContain('Se exporta la página «');
+    expect(el('.menu__summary li').textContent).toMatch(/Mes: .*2026.*–.*2026/);
     menú('Excel (.xlsx)').click();
     await asentar();
 
