@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="referrer" content="no-referrer" />
-    <meta name="description" content="Reportes BI en Druse: qué ya puedes usar en la versión publicada y qué llegará en la próxima. Reportes que combinan datos de distintas bases, tableros con filtros y actualizaciones programadas." />
+    <meta name="description" content="Reportes BI en Druse: qué puedes usar en la versión publicada y qué hay en desarrollo. Reportes que combinan datos de distintas bases, tableros con filtros y actualizaciones programadas." />
     <title>Reportes BI: qué está disponible y qué viene — Druse</title>
     <link rel="icon" href="./assets/druse.png" />
     <link rel="stylesheet" href="./styles.css" />
@@ -35,7 +35,7 @@
           <li id="disponible">
             <p class="bi-stage"><span class="bi-status bi-status-ok">Disponible</span>
               en la versión publicada: <strong><!-- version-publicada:inicio -->
-Druse 1.28.2
+Druse 1.32.0
         <!-- version-publicada:fin --></strong></p>
             <h2>Disponible en la versión publicada</h2>
             <ul class="bi-features">
@@ -47,6 +47,14 @@ Druse 1.28.2
               <li><strong>Exportar a Excel, PDF o CSV</strong> con los filtros activos (desde la 1.17). El CSV conserva los ceros iniciales de los códigos.</li>
               <li><strong>Actualización programada</strong> a diario o los días elegidos, con su hora y zona horaria (desde la 1.18); si Druse estaba cerrado, se actualiza al volver, y si una base no responde, reintenta. <strong>Historial</strong> de intentos y borrado de los datos guardados (desde la 1.19).</li>
               <li><strong>Avisos en español o en inglés</strong> (desde la 1.20).</li>
+              <li><strong>Uniones visuales más fáciles</strong> (desde la 1.29): editar la tabla de origen y las columnas de cada unión, conectar columnas arrastrando sus nombres y moverte por el lienzo arrastrando el fondo.</li>
+              <li><strong>Crear la conexión desde Reportes</strong> y usarla en tu primera fuente sin perder el borrador, y <strong>reportes sobre un archivo SQLite</strong>: la vista previa y la actualización leen el archivo de la conexión guardada (desde la 1.30).</li>
+              <li><strong>«¿Qué quieres ver?»</strong> (desde la 1.31): al crear un reporte empiezas por el objetivo —comparar categorías, ver una evolución o una cifra— y Druse propone primero las columnas que encajan.</li>
+              <li><strong>Más claro qué guarda cada botón</strong> (desde la 1.31): el panel dice qué guarda «Guardar reporte» y qué guarda «Guardar» del conjunto.</li>
+              <li><strong>Filas sin pareja a la vista</strong> (desde la 1.31): al combinar dos fuentes, los contadores abren esas filas para ver por qué no encajan.</li>
+              <li><strong>Último dato válido, último intento y próxima actualización juntos</strong> (desde la 1.31), con su zona horaria; si el último intento falló, «Ver por qué» lleva a la causa sin perder los datos buenos.</li>
+              <li><strong>Antes de exportar un tablero</strong> (desde la 1.31), el menú dice qué página sale, con qué filtros y de cuándo son sus datos.</li>
+              <li><strong>«Contar filas» propuesta sola</strong> (desde la 1.32): si los datos no tienen columnas numéricas, «Comparar categorías» propone contar filas y agrupa por la columna de texto que más se repite.</li>
             </ul>
             <figure>
               <img src="./assets/reportes-tablero.webp" alt="Tablero comercial en Druse con ventas por municipio en barras (80, 100 y 40) y un indicador de cumplimiento del 60 %, con filtros de fecha y categoría." width="1232" height="552" loading="lazy" decoding="async" />
@@ -62,18 +70,9 @@ Druse 1.28.2
             </figure>
           </li>
           <li id="en-desarrollo">
-            <p class="bi-stage"><span class="bi-status">En desarrollo</span> llegará en la próxima versión</p>
-            <h2>En desarrollo: llegará en la próxima versión</h2>
-            <p>Esto ya funciona en Druse en desarrollo, pero todavía no está en una versión que se pueda descargar. Cuando llegue, aparecerá arriba como disponible.</p>
-            <ul class="bi-features">
-              <li><strong>Uniones visuales más fáciles:</strong> editar la tabla de origen y las columnas de cada unión, conectar columnas arrastrando sus nombres y moverte por el lienzo arrastrando el fondo.</li>
-              <li><strong>Crear la conexión desde Reportes</strong> y usarla en tu primera fuente sin perder el borrador, y <strong>reportes sobre un archivo SQLite</strong>: la vista previa y la actualización leen el archivo de la conexión guardada.</li>
-              <li><strong>«¿Qué quieres ver?»:</strong> al crear un reporte empiezas por el objetivo —comparar categorías, ver una evolución o una cifra— y Druse propone primero las columnas que encajan.</li>
-              <li><strong>Más claro qué guarda cada botón:</strong> el panel dice qué guarda «Guardar reporte» y qué guarda «Guardar» del conjunto.</li>
-              <li><strong>Filas sin pareja a la vista:</strong> al combinar dos fuentes, los contadores abren esas filas para ver por qué no encajan.</li>
-              <li><strong>Último dato válido, último intento y próxima actualización juntos</strong>, con su zona horaria; si el último intento falló, «Ver por qué» lleva a la causa sin perder los datos buenos.</li>
-              <li><strong>Antes de exportar un tablero</strong>, el menú dice qué página sale, con qué filtros y de cuándo son sus datos.</li>
-            </ul>
+            <p class="bi-stage"><span class="bi-status">En desarrollo</span> nada a medio publicar</p>
+            <h2>En desarrollo</h2>
+            <p>Ahora mismo no hay nada de Reportes BI a medio publicar; lo próximo aparecerá aquí.</p>
           </li>
           <li id="motores">
             <h2>Motores y ediciones</h2>
