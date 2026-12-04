@@ -424,7 +424,7 @@ test.describe('barrido visual', () => {
     const respaldo = page.locator('app-backup-dialog');
 
     await expect(respaldo).toBeVisible({ timeout: 30_000 });
-    await respaldo.getByRole('button', { name: '3. Cómo' }).click();
+    await respaldo.getByRole('button', { name: '3. Formato y destino' }).click();
     await respaldo.getByRole('radio', { name: 'Carpeta por tipo de objeto' }).check();
 
     await expect(

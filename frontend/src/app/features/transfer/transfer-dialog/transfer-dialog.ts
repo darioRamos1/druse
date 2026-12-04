@@ -25,6 +25,7 @@ import { TransferStore } from '../../../core/transfer/transfer.store';
 import { WorkspaceStore } from '../../../core/workspace/workspace-store';
 import { DatabaseColumn, DatabaseObject } from '../../../shared/models/workspace';
 import { OperationProgress } from '../../../shared/ui/operation-progress/operation-progress';
+import { OperationSummary } from '../../../shared/ui/operation-summary/operation-summary';
 import { DialogFocus } from '../../../shared/a11y/dialog-focus';
 import { DialogBackdrop } from '../../../shared/a11y/dialog-backdrop';
 import { Icon } from '../../../shared/ui/icon/icon';
@@ -48,7 +49,15 @@ type Step = 'target' | 'types' | 'columns' | 'running';
 @Component({
   selector: 'app-transfer-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Icon, DialogBackdrop, DialogFocus, FormsModule, OperationProgress, TranslatePipe],
+  imports: [
+    Icon,
+    DialogBackdrop,
+    DialogFocus,
+    FormsModule,
+    OperationProgress,
+    OperationSummary,
+    TranslatePipe,
+  ],
   templateUrl: './transfer-dialog.html',
   styleUrl: './transfer-dialog.scss',
 })
@@ -215,6 +224,55 @@ export class TransferDialog {
     const target = this.target();
 
     return target ? qualify(target) : '';
+  });
+
+  /**
+   * Conexión, base y tabla de cada lado.
+   *
+   * Con dos bases de nombre parecido —`ventas` y `ventas_pruebas`— el nombre de
+   * la tabla solo no dice en cuál se va a escribir; con la conexión y la base
+   * delante, sí.
+   */
+  protected readonly sourceRoute = computed(() =>
+    route(this.connectionNameOf(this.connectionId()), this.table().database, this.sourceName()),
+  );
+
+  protected readonly targetRoute = computed(() => {
+    const target = this.target();
+
+    return target
+      ? route(this.connectionNameOf(this.targetConnectionId()), target.database, this.targetName())
+      : '';
+  });
+
+  private connectionNameOf(id: string): string {
+    return this.connections().find((connection) => connection.id === id)?.name ?? '';
+  }
+
+  protected readonly recapSource = computed(() => {
+    const rows = this.preview()?.rowsEstimated;
+
+    return rows
+      ? this._i18n.t('transfer.recapSourceRows', {
+          route: this.sourceRoute(),
+          rows: formatNumber(rows),
+        })
+      : this.sourceRoute();
+  });
+
+  protected readonly recapEffect = computed(() => {
+    const table = this.target()?.name ?? '';
+
+    switch (this.mode()) {
+      case 'Replace':
+        return this._i18n.t('transfer.effectReplace', { table });
+      case 'Upsert':
+        return this._i18n.t('transfer.effectUpsert', { table });
+      case 'SkipExisting':
+        return this._i18n.t('transfer.effectSkip', { table });
+      default:
+        return this._i18n.t('transfer.effectInsert', { table });
+    }
   });
 
   /** Columnas que no van a ninguna parte: se dicen, no se esconden. */
@@ -636,6 +694,10 @@ function toTable(object: DatabaseObject): TransferTable {
     schema: object.schema,
     approximateRowCount: object.approximateRowCount,
   };
+}
+
+function route(...parts: (string | undefined)[]): string {
+  return parts.filter((part, index) => !!part && parts.indexOf(part) === index).join(' › ');
 }
 
 function qualify(object: DatabaseObject): string {

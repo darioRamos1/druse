@@ -418,6 +418,7 @@
       <app-backup-dialog
         [target]="destino"
         [sessionId]="backupSessionId()"
+        [connectionName]="connectionNameOf(destino.connectionId)"
         (closed)="closeBackup()"
       />
     }
@@ -431,6 +432,7 @@
       <app-restore-dialog
         [target]="destino"
         [sessionId]="restoreSessionId()"
+        [connectionName]="connectionNameOf(destino.connectionId)"
         (closed)="closeRestore()"
       />
     }

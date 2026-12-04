@@ -384,14 +384,15 @@ test.describe('SQLite de punta a punta', () => {
     await page.getByRole('menuitem', { name: /Importar/ }).click();
 
     const dialogo = page.locator('app-import-dialog');
-    const importar = dialogo.getByRole('button', { name: 'Importar', exact: true });
+    // El botón dice cuántas filas y dónde en cuanto hay revisión: se busca por empezar así.
+    const importar = dialogo.getByRole('button', { name: /^Importar/ });
     await dialogo.locator('input[type=file]').setInputFiles({
       name: 'clientes.csv',
       mimeType: 'text/csv',
       buffer: Buffer.from('id,nombre,email,nit\n99,Ana importada,importada@ejemplo.test,999\n'),
     });
     await expect(importar).toBeDisabled();
-    await dialogo.getByRole('button', { name: 'Ver qué va a pasar', exact: true }).click();
+    await dialogo.getByRole('button', { name: 'Revisar columnas', exact: true }).click();
     await expect(dialogo.locator('.preview')).toBeVisible();
     await expect(importar).toBeEnabled();
 
@@ -402,7 +403,7 @@ test.describe('SQLite de punta a punta', () => {
       mkdirSync(BARRIDO, { recursive: true });
       await dialogo.locator('.dialog').screenshot({ path: join(BARRIDO, 'importacion-pendiente-de-analizar.png') });
     }
-    await dialogo.getByRole('button', { name: 'Ver qué va a pasar', exact: true }).click();
+    await dialogo.getByRole('button', { name: 'Revisar columnas', exact: true }).click();
     await expect(importar).toBeEnabled();
 
     if (process.env['DRUSE_BARRIDO']) {

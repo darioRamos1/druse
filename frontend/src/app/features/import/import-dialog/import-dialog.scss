@@ -215,3 +215,23 @@ select {
   overflow: hidden;
   clip-path: inset(50%);
 }
+
+/* El emparejamiento va antes de la revisión: es lo que se corrige. */
+.mapping {
+  margin-top: 16px;
+
+  select {
+    width: 100%;
+  }
+}
+
+.hint {
+  margin: 8px 0 0;
+  color: var(--dr-text-tertiary);
+  font-size: 12px;
+}
+
+/* El último vistazo, pegado al botón que escribe. */
+app-operation-summary {
+  margin-top: 14px;
+}

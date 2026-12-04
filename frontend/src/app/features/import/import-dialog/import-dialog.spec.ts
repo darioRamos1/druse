@@ -18,6 +18,8 @@ describe('ImportDialog', () => {
     previewImport: ReturnType<typeof vi.fn>;
     runImport: ReturnType<typeof vi.fn>;
     sessionForConnection: ReturnType<typeof vi.fn>;
+    connections: ReturnType<typeof signal<{ id: string; name: string }[]>>;
+    tableColumns: ReturnType<typeof vi.fn>;
   };
   const preview: ImportPreview = {
     mappings: [{ source: 'id', target: 'id' }],
@@ -39,6 +41,8 @@ describe('ImportDialog', () => {
       previewImport: vi.fn(async () => importPreview.set(preview)),
       runImport: vi.fn(async () => true),
       sessionForConnection: vi.fn(() => destinationSession()),
+      connections: signal([{ id: 'conexion-1', name: 'Pruebas' }]),
+      tableColumns: vi.fn(async () => [{ name: 'id' }, { name: 'email' }]),
     };
     await TestBed.configureTestingModule({
       imports: [ImportDialog],
@@ -57,8 +61,8 @@ describe('ImportDialog', () => {
   });
 
   function button(text: string): HTMLButtonElement {
-    return [...element.querySelectorAll<HTMLButtonElement>('button')].find(
-      (button) => button.textContent?.trim() === text,
+    return [...element.querySelectorAll<HTMLButtonElement>('button')].find((button) =>
+      button.textContent?.trim().startsWith(text),
     )!;
   }
 
@@ -70,7 +74,7 @@ describe('ImportDialog', () => {
     });
     input.dispatchEvent(new Event('change'));
     fixture.detectChanges();
-    button('Ver qué va a pasar').click();
+    button('Revisar columnas').click();
     await fixture.whenStable();
     fixture.detectChanges();
   }
@@ -86,7 +90,7 @@ describe('ImportDialog', () => {
     expect(element.querySelector('.preview')).toBeNull();
     expect(button('Importar').disabled).toBe(true);
     expect(store.runImport).not.toHaveBeenCalled();
-    button('Ver qué va a pasar').click();
+    button('Revisar columnas').click();
     await fixture.whenStable();
     fixture.detectChanges();
     expect(button('Importar').disabled).toBe(false);
@@ -131,5 +135,56 @@ describe('ImportDialog', () => {
     await analyze();
     fixture.destroy();
     expect(store.importPreview()).toBeNull();
+  });
+  it('corregir el emparejamiento revisa otra vez el mismo archivo, sin volver a elegirlo', async () => {
+    store.previewImport.mockImplementation(async (_table, _file, options) =>
+      store.importPreview.set({
+        ...preview,
+        mappings: options.mappings ?? [
+          { source: 'id', target: 'id' },
+          { source: 'correo', target: null },
+        ],
+      }),
+    );
+    await analyze();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const archivo = store.previewImport.mock.calls[0][1];
+
+    const destino = (column: string) =>
+      element.querySelector<HTMLSelectElement>(
+        `select[aria-label="Columna de la tabla para ${column}"]`,
+      )!;
+    destino('correo').value = 'email';
+    destino('correo').dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const ultima = store.previewImport.mock.calls.at(-1)!;
+    expect(ultima[1]).toBe(archivo);
+    expect(ultima[2].mappings).toEqual([
+      { source: 'id', target: 'id' },
+      { source: 'correo', target: 'email' },
+    ]);
+    expect(element.textContent).toContain('Emparejamiento corregido a mano');
+
+    // Una columna de la tabla recibe una sola del archivo: la que la tenía se queda sin destino.
+    destino('correo').value = 'id';
+    destino('correo').dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    expect(store.previewImport.mock.calls.at(-1)![2].mappings).toEqual([
+      { source: 'id', target: null },
+      { source: 'correo', target: 'id' },
+    ]);
+  });
+
+  it('antes de importar reúne archivo, destino completo y efecto, y el botón dice cuántas filas', async () => {
+    await analyze();
+
+    const resumen = element.querySelector('app-operation-summary')!.textContent!;
+    expect(resumen).toContain('datos.csv · 1 fila');
+    expect(resumen).toContain('Pruebas › public.users');
+    expect(resumen).toContain('Se inserta 1 fila');
+    expect(button('Importar').textContent!.trim()).toBe('Importar 1 fila en users');
   });
 });

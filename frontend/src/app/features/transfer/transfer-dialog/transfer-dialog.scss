@@ -443,3 +443,13 @@ select {
   overflow: hidden;
   clip-path: inset(50%);
 }
+
+/* La receptora se lee primero: es donde se va a escribir. */
+.route__target {
+  font-weight: 600;
+}
+
+/* El último vistazo, pegado al botón que escribe. */
+app-operation-summary {
+  margin-top: 14px;
+}

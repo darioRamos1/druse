@@ -508,6 +508,13 @@
             @if (store.error(); as error) {
               <p class="error">{{ error }}</p>
             }
+
+            <app-operation-summary
+              [source]="recapSource()"
+              [target]="destination() || ('backup.noTarget' | t)"
+              [effect]="recapEffect()"
+              [danger]="replacesPrevious()"
+            />
           }
         }
       }
@@ -527,7 +534,7 @@
         </button>
       } @else {
         <button type="button" class="primary" [disabled]="!canRun()" (click)="run()">
-          {{ 'backup.run' | t }}
+          {{ 'backup.runCount' | t: { count: selectedCount() } }}
         </button>
       }
     </footer>

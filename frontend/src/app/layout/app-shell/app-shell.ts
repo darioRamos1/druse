@@ -932,6 +932,13 @@ export class AppShell {
   /** Tablas que el compositor une al abrirse; las pone el diagrama. */
   protected readonly builderJoins = signal<readonly DatabaseObject[]>([]);
 
+  /** El nombre con que el usuario reconoce una conexión, para los resúmenes. */
+  protected connectionNameOf(connectionId: string): string {
+    return (
+      this._store.connections().find((connection) => connection.id === connectionId)?.name ?? ''
+    );
+  }
+
   protected openBuilder(
     node: ExplorerNode,
     state: unknown = null,

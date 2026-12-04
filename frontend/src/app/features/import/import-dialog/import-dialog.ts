@@ -8,13 +8,16 @@ import {
   input,
   output,
   signal,
+  untracked,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
 import { I18nService } from '../../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../../core/i18n/translate.pipe';
 import { WorkspaceStore } from '../../../core/workspace/workspace-store';
+import { ColumnMapping } from '../../../core/application-gateway/application-gateway';
 import { DatabaseObject } from '../../../shared/models/workspace';
+import { OperationSummary } from '../../../shared/ui/operation-summary/operation-summary';
 import { DialogFocus } from '../../../shared/a11y/dialog-focus';
 import { DialogBackdrop } from '../../../shared/a11y/dialog-backdrop';
 import { Icon } from '../../../shared/ui/icon/icon';
@@ -30,7 +33,7 @@ import { Icon } from '../../../shared/ui/icon/icon';
 @Component({
   selector: 'app-import-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Icon, DialogBackdrop, DialogFocus, FormsModule, TranslatePipe],
+  imports: [Icon, DialogBackdrop, DialogFocus, FormsModule, OperationSummary, TranslatePipe],
   templateUrl: './import-dialog.html',
   styleUrl: './import-dialog.scss',
 })
@@ -64,12 +67,36 @@ export class ImportDialog {
   protected readonly preview = this._store.importPreview;
   protected readonly busy = this._store.importing;
   protected readonly running = this._store.importRunning;
-  private readonly options = computed(() => ({
+  /** Cómo se lee el archivo. Cambiarlo cambia las columnas que trae. */
+  private readonly reading = computed(() => ({
     hasHeaders: this.hasHeaders(),
     delimiter: this.delimiter(),
     encoding: this.encoding(),
     nullText: this.nullText(),
   }));
+
+  /**
+   * El emparejamiento que el usuario corrigió a mano; `null` mientras vale el
+   * que propone el servidor, por nombre.
+   *
+   * Corregirlo no obliga a volver a elegir el archivo: el mismo archivo se
+   * revisa otra vez con el emparejamiento nuevo.
+   */
+  protected readonly customMappings = signal<readonly ColumnMapping[] | null>(null);
+
+  private readonly options = computed(() => {
+    const mappings = this.customMappings();
+
+    return mappings ? { ...this.reading(), mappings } : this.reading();
+  });
+
+  /** Columnas de la tabla, para poder elegir a cuál va cada una del archivo. */
+  protected readonly targetColumns = signal<readonly string[]>([]);
+
+  /** Lo que se enseña en la tabla de emparejamiento: lo corregido o lo propuesto. */
+  protected readonly mappingRows = computed(
+    () => this.customMappings() ?? this.preview()?.mappings ?? null,
+  );
   protected readonly canImport = computed(() => {
     const file = this.file();
     return (
@@ -83,11 +110,20 @@ export class ImportDialog {
   constructor() {
     effect(() => {
       this.file();
-      this.options();
+      this.reading();
       this.table();
       this.connectionId();
       this.destinationSession();
+      // Otro archivo u otra forma de leerlo traen otras columnas: lo corregido
+      // a mano ya no se refiere a nada.
+      untracked(() => this.customMappings.set(null));
       this._store.clearImportPreview();
+    });
+    effect(() => {
+      const table = this.table();
+      const connectionId = this.connectionId();
+
+      untracked(() => void this.loadColumns(connectionId, table));
     });
     inject(DestroyRef).onDestroy(() => this._store.clearImportPreview());
   }
@@ -102,6 +138,72 @@ export class ImportDialog {
   protected readonly ignored = computed(
     () => this.preview()?.mappings.filter((mapping) => !mapping.target) ?? [],
   );
+
+  /** La conexión, la base y la tabla: dos bases de nombre parecido se distinguen así. */
+  protected readonly targetLabel = computed(() => {
+    const table = this.table();
+    const connection = this._store
+      .connections()
+      .find((candidate) => candidate.id === this.connectionId());
+
+    return [connection?.name, table.database, this.qualified()]
+      .filter((part) => !!part)
+      .join(' › ');
+  });
+
+  protected readonly sourceLabel = computed(() => {
+    const file = this.file();
+    const preview = this.preview();
+
+    if (!file) {
+      return '';
+    }
+
+    return preview
+      ? this._i18n.t('import.sourceRows', { file: file.name, count: preview.rowCount })
+      : file.name;
+  });
+
+  private async loadColumns(connectionId: string, table: DatabaseObject): Promise<void> {
+    try {
+      const columns = await this._store.tableColumns(connectionId, table);
+
+      if (this.table() === table && this.connectionId() === connectionId) {
+        this.targetColumns.set(columns.map((column) => column.name));
+      }
+    } catch {
+      // Sin la lista se sigue viendo lo propuesto; solo no se puede corregir.
+      this.targetColumns.set([]);
+    }
+  }
+
+  /**
+   * Manda una columna del archivo a otra de la tabla, o a ninguna.
+   *
+   * Una columna de la tabla solo puede recibir una del archivo: si ya la tenía
+   * otra, esa se queda sin destino en vez de escribir dos veces en el mismo sitio.
+   */
+  protected async setMapping(source: string, target: string): Promise<void> {
+    const rows = this.mappingRows();
+
+    if (!rows) {
+      return;
+    }
+
+    const chosen = target || null;
+
+    this.customMappings.set(
+      rows.map((mapping) =>
+        mapping.source === source
+          ? { source, target: chosen }
+          : chosen && mapping.target === chosen
+            ? { source: mapping.source, target: null }
+            : mapping,
+      ),
+    );
+
+    await this.analyze();
+  }
 
   protected onFile(event: Event): void {
     const input = event.target as HTMLInputElement;

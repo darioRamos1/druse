@@ -1132,5 +1132,9 @@ function form(
   data.append('encoding', options.encoding);
   data.append('nullText', options.nullText);
 
+  if (options.mappings && options.mappings.length > 0) {
+    data.append('mappings', JSON.stringify(options.mappings));
+  }
+
   return data;
 }

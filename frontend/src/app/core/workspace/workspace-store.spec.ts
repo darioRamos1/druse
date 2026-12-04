@@ -1495,6 +1495,21 @@ describe('WorkspaceStore', () => {
       expect(gateway.importCalls).toEqual([false]);
     });
 
+    it('lo revisado con un emparejamiento no autoriza importar con otro', async () => {
+      await store.connect(form);
+      const corregido = { ...opciones, mappings: [{ source: 'id', target: 'id' }] };
+      await store.previewImport(tabla, archivo, corregido);
+
+      expect(store.hasImportPreview(tabla, archivo, corregido)).toBe(true);
+      expect(store.hasImportPreview(tabla, archivo, opciones)).toBe(false);
+      expect(
+        store.hasImportPreview(tabla, archivo, {
+          ...opciones,
+          mappings: [{ source: 'id', target: null }],
+        }),
+      ).toBe(false);
+    });
+
     it('reconectar invalida el análisis de la sesión anterior', async () => {
       gateway.savedConnections = [savedProfile];
       await store.loadSavedConnections();

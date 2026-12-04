@@ -221,7 +221,7 @@ test.describe('migrar datos entre tablas', () => {
      * lugar de saltárselo: lo que se enseña aquí es lo único que separa mirar de
      * escribir en otra base.
      */
-    await dialogo.getByRole('button', { name: 'Ver qué va a pasar' }).click();
+    await dialogo.getByRole('button', { name: 'Revisar destino' }).click();
 
     await expect(dialogo.locator('.preview')).toBeVisible({ timeout: 30_000 });
     await expect(dialogo.locator('.sql__statement').first()).toContainText(

@@ -94,6 +94,11 @@ export interface ImportOptions {
   readonly delimiter: string;
   readonly encoding: string;
   readonly nullText: string;
+  /**
+   * El emparejamiento que eligió el usuario. Sin él, el servidor empareja por
+   * nombre; con él, manda lo elegido y lo que no tenga destino no se importa.
+   */
+  readonly mappings?: readonly ColumnMapping[];
 }
 
 /** Qué columna del archivo va a qué columna de la tabla. */

@@ -31,6 +31,7 @@ import { DatabaseObject, ExplorerNode } from '../../../shared/models/workspace';
 import { Icon } from '../../../shared/ui/icon/icon';
 import { FolderPicker } from '../../../shared/ui/folder-picker/folder-picker';
 import { OperationProgress } from '../../../shared/ui/operation-progress/operation-progress';
+import { OperationSummary } from '../../../shared/ui/operation-summary/operation-summary';
 import { DialogFocus } from '../../../shared/a11y/dialog-focus';
 import { DialogBackdrop } from '../../../shared/a11y/dialog-backdrop';
 import { ActivityRequestService } from '../../../core/jobs/activity-request.service';
@@ -64,7 +65,15 @@ interface Candidate {
 @Component({
   selector: 'app-backup-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DialogBackdrop, DialogFocus, FolderPicker, Icon, OperationProgress, TranslatePipe],
+  imports: [
+    DialogBackdrop,
+    DialogFocus,
+    FolderPicker,
+    Icon,
+    OperationProgress,
+    TranslatePipe,
+    OperationSummary,
+  ],
   templateUrl: './backup-dialog.html',
   styleUrl: './backup-dialog.scss',
 })
@@ -79,6 +88,9 @@ export class BackupDialog {
   readonly target = input.required<ExplorerNode>();
 
   readonly sessionId = input.required<string>();
+
+  /** Nombre de la conexión, para decir de cuál sale el respaldo. */
+  readonly connectionName = input('');
 
   readonly closed = output<void>();
 
@@ -403,6 +415,31 @@ export class BackupDialog {
     overwrite: this.writesFolder() && this.overwrite(),
     destination: this.destination(),
   }));
+
+  /** Si el respaldo sustituye a otro que ya estaba en esa carpeta. */
+  protected readonly replacesPrevious = computed(() => this.writesFolder() && this.overwrite());
+
+  /** Conexión, base y lo que se lleva: de dónde sale el respaldo. */
+  protected readonly recapSource = computed(() => {
+    const node = this.target();
+    const where = [
+      this.connectionName(),
+      node.source.database,
+      node.kind === 'database' ? null : node.label,
+    ]
+      .filter((part, index, parts) => !!part && parts.indexOf(part) === index)
+      .join(' › ');
+
+    return this._i18n.t('backup.recapSource', {
+      where,
+      count: this.selectedCount(),
+      data: this.withData(),
+    });
+  });
+
+  protected readonly recapEffect = computed(() =>
+    this._i18n.t(this.replacesPrevious() ? 'backup.effectReplace' : 'backup.effectNew'),
+  );
 
   protected readonly canRun = computed(
     () => this.selectedCount() > 0 && this.destination().trim().length > 0 && this.outputValid(),

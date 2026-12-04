@@ -529,3 +529,8 @@ select {
   color: var(--dr-text);
   font: inherit;
 }
+
+/* El último vistazo, pegado al botón que escribe. */
+app-operation-summary {
+  margin-top: 14px;
+}
