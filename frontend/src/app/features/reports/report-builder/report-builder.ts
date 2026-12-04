@@ -834,10 +834,14 @@ export class ReportBuilder {
       // Si la conexión solo tiene una base, no hay nada que preguntar.
       const source = this.current();
 
-        if (source?.connectionId === connectionId && !source.database) {
-          const database = preferredDatabase && databases.includes(preferredDatabase)
-            ? preferredDatabase : databases.length === 1 ? databases[0] : '';
-          if (database) this.chooseDatabase(database);
+      if (source?.connectionId === connectionId && !source.database) {
+        const database =
+          preferredDatabase && databases.includes(preferredDatabase)
+            ? preferredDatabase
+            : databases.length === 1
+              ? databases[0]
+              : '';
+        if (database) this.chooseDatabase(database);
       }
     } catch (error) {
       this.setOptions(connectionId, { ...EMPTY_OPTIONS, error: describeError(error, this._i18n) });

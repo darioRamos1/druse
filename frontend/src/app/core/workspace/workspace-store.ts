@@ -1602,8 +1602,7 @@ export class WorkspaceStore {
       analysis.options.encoding === options.encoding &&
       analysis.options.nullText === options.nullText &&
       // Lo revisado es con un emparejamiento; importar con otro sería escribir sin ver.
-      JSON.stringify(analysis.options.mappings ?? null) ===
-        JSON.stringify(options.mappings ?? null)
+      JSON.stringify(analysis.options.mappings ?? null) === JSON.stringify(options.mappings ?? null)
     );
   }
 

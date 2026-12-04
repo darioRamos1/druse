@@ -78,753 +78,754 @@
     <!-- Los paneles siguen en el árbol mientras se busca: solo se ocultan, para
          no perder lo escrito en ellos ni reconstruir la vista previa. -->
     <div class="panels" [hidden]="searching()">
-    <div
-      class="settings-panel"
-      role="tabpanel"
-      id="settings-panel-appearance"
-      aria-labelledby="settings-tab-appearance"
-      [hidden]="section() !== 'appearance'"
-    >
-      <section class="section" id="settings-item-language">
-        <h3 class="section__title">{{ 'settings.language.title' | t }}</h3>
-        <p class="section__hint">{{ 'settings.language.hint' | t }}</p>
-        <div
-          class="choice choice--wrap"
-          role="group"
-          [attr.aria-label]="'settings.language.label' | t"
-        >
-          @for (option of locales(); track option.id) {
-            <!--
+      <div
+        class="settings-panel"
+        role="tabpanel"
+        id="settings-panel-appearance"
+        aria-labelledby="settings-tab-appearance"
+        [hidden]="section() !== 'appearance'"
+      >
+        <section class="section" id="settings-item-language">
+          <h3 class="section__title">{{ 'settings.language.title' | t }}</h3>
+          <p class="section__hint">{{ 'settings.language.hint' | t }}</p>
+          <div
+            class="choice choice--wrap"
+            role="group"
+            [attr.aria-label]="'settings.language.label' | t"
+          >
+            @for (option of locales(); track option.id) {
+              <!--
               Cada idioma con su nombre en su propio idioma, y con `lang`: quien
               no entiende el idioma actual tiene que poder encontrar el suyo, y
               el lector de pantalla pronunciarlo bien.
             -->
-            <button
-              type="button"
-              class="choice__item"
-              [attr.lang]="option.id === 'qps' ? null : option.id"
-              [class.is-active]="locale() === option.id"
-              [attr.aria-pressed]="locale() === option.id"
-              (click)="setLocale(option.id)"
-            >
-              {{ option.name }}
-              @if (!option.complete) {
-                <span class="choice__badge">{{ 'settings.language.beta' | t }}</span>
-              }
-            </button>
-          }
-        </div>
-        @if (incompleteLocale(); as incomplete) {
-          <p class="section__hint">
-            {{ 'settings.language.incomplete' | t: { name: incomplete.name } }}
-          </p>
-        }
-      </section>
-
-      <section class="section" id="settings-item-theme">
-        <h3 class="section__title">{{ 'settings.theme.title' | t }}</h3>
-        <div class="choice" role="group" [attr.aria-label]="'settings.theme.title' | t">
-          <button
-            type="button"
-            class="choice__item"
-            [class.is-active]="theme() === 'light'"
-            [attr.aria-pressed]="theme() === 'light'"
-            (click)="setTheme('light')"
-          >
-            <app-icon name="sun" [size]="13" />
-            {{ 'settings.theme.light' | t }}
-          </button>
-          <button
-            type="button"
-            class="choice__item"
-            [class.is-active]="theme() === 'dark'"
-            [attr.aria-pressed]="theme() === 'dark'"
-            (click)="setTheme('dark')"
-          >
-            <app-icon name="moon" [size]="13" />
-            {{ 'settings.theme.dark' | t }}
-          </button>
-        </div>
-      </section>
-
-      <section class="section" id="settings-item-scale">
-        <h3 class="section__title">{{ 'settings.scale.title' | t }}</h3>
-        <p class="section__hint">{{ 'settings.scale.hint' | t }}</p>
-
-        <label class="field">
-          <span class="field__label">{{ 'settings.scale.label' | t }}</span>
-          <input
-            type="range"
-            [min]="minScale"
-            [max]="maxScale"
-            step="5"
-            [value]="appearance().scale"
-            (input)="setScale($any($event.target).value)"
-          />
-          <span class="field__value">{{ appearance().scale }}%</span>
-        </label>
-      </section>
-
-      <section class="section" id="settings-item-accent">
-        <h3 class="section__title">{{ 'settings.accent.title' | t }}</h3>
-        <p class="section__hint">{{ 'settings.accent.hint' | t }}</p>
-
-        <div class="swatches">
-          @for (accent of accents; track accent.value) {
-            <button
-              type="button"
-              class="swatch"
-              [class.is-active]="appearance().accent === accent.value"
-              [style.--swatch]="accent.value"
-              [title]="accent.name | t"
-              [attr.aria-label]="'settings.accent.swatch' | t: { name: accent.name | t }"
-              [attr.aria-pressed]="appearance().accent === accent.value"
-              (click)="setAccent(accent.value)"
-            ></button>
-          }
-
-          <label class="swatch swatch--custom" [title]="'settings.accent.custom' | t">
-            <input
-              type="color"
-              [value]="accentValue()"
-              [attr.aria-label]="'settings.accent.customLabel' | t"
-              (change)="setAccent($any($event.target).value)"
-            />
-          </label>
-
-          @if (appearance().accent) {
-            <button type="button" class="link" (click)="clearAccent()">
-              {{ 'settings.useTheme' | t }}
-            </button>
-          }
-        </div>
-      </section>
-
-      <section class="section" id="settings-item-tint">
-        <h3 class="section__title">{{ 'settings.tint.title' | t }}</h3>
-        <p class="section__hint">{{ 'settings.tint.hint' | t }}</p>
-
-        <div class="swatches">
-          @for (tint of tints; track tint.value) {
-            <button
-              type="button"
-              class="swatch"
-              [class.is-active]="appearance().tint === tint.value"
-              [style.--swatch]="tint.value"
-              [title]="tint.name | t"
-              [attr.aria-label]="'settings.tint.swatch' | t: { name: tint.name | t }"
-              [attr.aria-pressed]="appearance().tint === tint.value"
-              (click)="setTint(tint.value)"
-            ></button>
-          }
-
-          <label class="swatch swatch--custom" [title]="'settings.tint.custom' | t">
-            <input
-              type="color"
-              [value]="tintValue()"
-              [attr.aria-label]="'settings.tint.customLabel' | t"
-              (change)="setTint($any($event.target).value)"
-            />
-          </label>
-
-          @if (appearance().tint) {
-            <button type="button" class="link" (click)="clearTint()">
-              {{ 'settings.useTheme' | t }}
-            </button>
-          }
-        </div>
-      </section>
-    </div>
-    <div
-      class="settings-panel"
-      role="tabpanel"
-      id="settings-panel-editor"
-      aria-labelledby="settings-tab-editor"
-      [hidden]="section() !== 'editor'"
-    >
-      <section class="section" id="settings-item-editor-font">
-        <h3 class="section__title">{{ 'settings.font.title' | t }}</h3>
-        <div class="field">
-          <span class="field__label">{{ 'settings.font.label' | t }}</span>
-          <div
-            class="choice choice--wrap"
-            role="group"
-            [attr.aria-label]="'settings.font.group' | t"
-          >
-            @for (size of fontSizes; track size) {
               <button
                 type="button"
-                class="choice__item choice__item--compact"
-                [class.is-active]="appearance().editorFontSize === size"
-                [attr.aria-pressed]="appearance().editorFontSize === size"
-                (click)="setEditorFontSize(size)"
+                class="choice__item"
+                [attr.lang]="option.id === 'qps' ? null : option.id"
+                [class.is-active]="locale() === option.id"
+                [attr.aria-pressed]="locale() === option.id"
+                (click)="setLocale(option.id)"
               >
-                {{ size }}
+                {{ option.name }}
+                @if (!option.complete) {
+                  <span class="choice__badge">{{ 'settings.language.beta' | t }}</span>
+                }
               </button>
             }
           </div>
-        </div>
-      </section>
+          @if (incompleteLocale(); as incomplete) {
+            <p class="section__hint">
+              {{ 'settings.language.incomplete' | t: { name: incomplete.name } }}
+            </p>
+          }
+        </section>
 
-      <section class="section" id="settings-item-editor-background">
-        <h3 class="section__title">{{ 'settings.background.title' | t }}</h3>
-        <p class="section__hint">{{ 'settings.background.hint' | t }}</p>
+        <section class="section" id="settings-item-theme">
+          <h3 class="section__title">{{ 'settings.theme.title' | t }}</h3>
+          <div class="choice" role="group" [attr.aria-label]="'settings.theme.title' | t">
+            <button
+              type="button"
+              class="choice__item"
+              [class.is-active]="theme() === 'light'"
+              [attr.aria-pressed]="theme() === 'light'"
+              (click)="setTheme('light')"
+            >
+              <app-icon name="sun" [size]="13" />
+              {{ 'settings.theme.light' | t }}
+            </button>
+            <button
+              type="button"
+              class="choice__item"
+              [class.is-active]="theme() === 'dark'"
+              [attr.aria-pressed]="theme() === 'dark'"
+              (click)="setTheme('dark')"
+            >
+              <app-icon name="moon" [size]="13" />
+              {{ 'settings.theme.dark' | t }}
+            </button>
+          </div>
+        </section>
 
-        @if (background(); as image) {
-          <!--
+        <section class="section" id="settings-item-scale">
+          <h3 class="section__title">{{ 'settings.scale.title' | t }}</h3>
+          <p class="section__hint">{{ 'settings.scale.hint' | t }}</p>
+
+          <label class="field">
+            <span class="field__label">{{ 'settings.scale.label' | t }}</span>
+            <input
+              type="range"
+              [min]="minScale"
+              [max]="maxScale"
+              step="5"
+              [value]="appearance().scale"
+              (input)="setScale($any($event.target).value)"
+            />
+            <span class="field__value">{{ appearance().scale }}%</span>
+          </label>
+        </section>
+
+        <section class="section" id="settings-item-accent">
+          <h3 class="section__title">{{ 'settings.accent.title' | t }}</h3>
+          <p class="section__hint">{{ 'settings.accent.hint' | t }}</p>
+
+          <div class="swatches">
+            @for (accent of accents; track accent.value) {
+              <button
+                type="button"
+                class="swatch"
+                [class.is-active]="appearance().accent === accent.value"
+                [style.--swatch]="accent.value"
+                [title]="accent.name | t"
+                [attr.aria-label]="'settings.accent.swatch' | t: { name: accent.name | t }"
+                [attr.aria-pressed]="appearance().accent === accent.value"
+                (click)="setAccent(accent.value)"
+              ></button>
+            }
+
+            <label class="swatch swatch--custom" [title]="'settings.accent.custom' | t">
+              <input
+                type="color"
+                [value]="accentValue()"
+                [attr.aria-label]="'settings.accent.customLabel' | t"
+                (change)="setAccent($any($event.target).value)"
+              />
+            </label>
+
+            @if (appearance().accent) {
+              <button type="button" class="link" (click)="clearAccent()">
+                {{ 'settings.useTheme' | t }}
+              </button>
+            }
+          </div>
+        </section>
+
+        <section class="section" id="settings-item-tint">
+          <h3 class="section__title">{{ 'settings.tint.title' | t }}</h3>
+          <p class="section__hint">{{ 'settings.tint.hint' | t }}</p>
+
+          <div class="swatches">
+            @for (tint of tints; track tint.value) {
+              <button
+                type="button"
+                class="swatch"
+                [class.is-active]="appearance().tint === tint.value"
+                [style.--swatch]="tint.value"
+                [title]="tint.name | t"
+                [attr.aria-label]="'settings.tint.swatch' | t: { name: tint.name | t }"
+                [attr.aria-pressed]="appearance().tint === tint.value"
+                (click)="setTint(tint.value)"
+              ></button>
+            }
+
+            <label class="swatch swatch--custom" [title]="'settings.tint.custom' | t">
+              <input
+                type="color"
+                [value]="tintValue()"
+                [attr.aria-label]="'settings.tint.customLabel' | t"
+                (change)="setTint($any($event.target).value)"
+              />
+            </label>
+
+            @if (appearance().tint) {
+              <button type="button" class="link" (click)="clearTint()">
+                {{ 'settings.useTheme' | t }}
+              </button>
+            }
+          </div>
+        </section>
+      </div>
+      <div
+        class="settings-panel"
+        role="tabpanel"
+        id="settings-panel-editor"
+        aria-labelledby="settings-tab-editor"
+        [hidden]="section() !== 'editor'"
+      >
+        <section class="section" id="settings-item-editor-font">
+          <h3 class="section__title">{{ 'settings.font.title' | t }}</h3>
+          <div class="field">
+            <span class="field__label">{{ 'settings.font.label' | t }}</span>
+            <div
+              class="choice choice--wrap"
+              role="group"
+              [attr.aria-label]="'settings.font.group' | t"
+            >
+              @for (size of fontSizes; track size) {
+                <button
+                  type="button"
+                  class="choice__item choice__item--compact"
+                  [class.is-active]="appearance().editorFontSize === size"
+                  [attr.aria-pressed]="appearance().editorFontSize === size"
+                  (click)="setEditorFontSize(size)"
+                >
+                  {{ size }}
+                </button>
+              }
+            </div>
+          </div>
+        </section>
+
+        <section class="section" id="settings-item-editor-background">
+          <h3 class="section__title">{{ 'settings.background.title' | t }}</h3>
+          <p class="section__hint">{{ 'settings.background.hint' | t }}</p>
+
+          @if (background(); as image) {
+            <!--
           La miniatura usa las mismas variables que pinta el editor, así que lo
           que se ve aquí es el mismo recorte, no una aproximación. Las líneas de
           código son de mentira y están para lo único que importa decidir: si
           encima de esa imagen se seguirá leyendo el SQL.
         -->
-          <div class="preview" [style.aspect-ratio]="editorRatio()">
-            <div class="preview__image"></div>
-            <div class="preview__code" aria-hidden="true">
-              @for (line of previewLines; track $index) {
-                <span class="preview__line">
-                  <span class="preview__gutter"></span>
-                  @for (token of line; track $index) {
-                    <span
-                      class="preview__token"
-                      [class]="'is-' + token.kind"
-                      [style.width.%]="token.width"
-                    ></span>
-                  }
-                </span>
+            <div class="preview" [style.aspect-ratio]="editorRatio()">
+              <div class="preview__image"></div>
+              <div class="preview__code" aria-hidden="true">
+                @for (line of previewLines; track $index) {
+                  <span class="preview__line">
+                    <span class="preview__gutter"></span>
+                    @for (token of line; track $index) {
+                      <span
+                        class="preview__token"
+                        [class]="'is-' + token.kind"
+                        [style.width.%]="token.width"
+                      ></span>
+                    }
+                  </span>
+                }
+              </div>
+            </div>
+            <p class="preview__caption">{{ framing() }}</p>
+
+            <p class="file">
+              <app-icon name="folder-open" [size]="13" />
+              <span class="file__name">{{ image.name }}</span>
+              <button type="button" class="link" (click)="clearBackground()">
+                {{ 'settings.background.remove' | t }}
+              </button>
+            </p>
+
+            <label class="field">
+              <span class="field__label">{{ 'settings.background.intensity' | t }}</span>
+              <input
+                type="range"
+                min="0"
+                [max]="maxOpacity"
+                step="1"
+                [value]="image.opacity"
+                (input)="setOpacity($any($event.target).value)"
+              />
+              <span class="field__value">{{ image.opacity }}%</span>
+            </label>
+
+            <div
+              class="choice choice--wrap"
+              role="group"
+              [attr.aria-label]="'settings.background.fitGroup' | t"
+            >
+              @for (fit of fits; track fit.value) {
+                <button
+                  type="button"
+                  class="choice__item"
+                  [class.is-active]="image.fit === fit.value"
+                  [attr.aria-pressed]="image.fit === fit.value"
+                  [title]="fit.hint | t"
+                  (click)="setFit(fit.value)"
+                >
+                  {{ fit.label | t }}
+                </button>
               }
             </div>
-          </div>
-          <p class="preview__caption">{{ framing() }}</p>
 
-          <p class="file">
-            <app-icon name="folder-open" [size]="13" />
-            <span class="file__name">{{ image.name }}</span>
-            <button type="button" class="link" (click)="clearBackground()">
-              {{ 'settings.background.remove' | t }}
-            </button>
-          </p>
-
-          <label class="field">
-            <span class="field__label">{{ 'settings.background.intensity' | t }}</span>
-            <input
-              type="range"
-              min="0"
-              [max]="maxOpacity"
-              step="1"
-              [value]="image.opacity"
-              (input)="setOpacity($any($event.target).value)"
-            />
-            <span class="field__value">{{ image.opacity }}%</span>
-          </label>
-
-          <div
-            class="choice choice--wrap"
-            role="group"
-            [attr.aria-label]="'settings.background.fitGroup' | t"
-          >
-            @for (fit of fits; track fit.value) {
-              <button
-                type="button"
-                class="choice__item"
-                [class.is-active]="image.fit === fit.value"
-                [attr.aria-pressed]="image.fit === fit.value"
-                [title]="fit.hint | t"
-                (click)="setFit(fit.value)"
-              >
-                {{ fit.label | t }}
-              </button>
-            }
-          </div>
-
-          <!--
+            <!--
           El tamaño solo aparece cuando el encaje no lo decide él: en «llenar» y
           «encajar» sería un control que no hace nada.
         -->
-          @if (image.fit === 'tile' || image.fit === 'scale') {
+            @if (image.fit === 'tile' || image.fit === 'scale') {
+              <label class="field">
+                <span class="field__label">{{ 'settings.background.size' | t }}</span>
+                <input
+                  type="range"
+                  [min]="minBackgroundScale"
+                  [max]="maxBackgroundScale"
+                  step="5"
+                  [value]="image.scale"
+                  (input)="setBackgroundScale($any($event.target).value)"
+                />
+                <span class="field__value">{{ image.scale }}%</span>
+              </label>
+            }
+
             <label class="field">
-              <span class="field__label">{{ 'settings.background.size' | t }}</span>
+              <span class="field__label">{{ 'settings.background.horizontal' | t }}</span>
               <input
                 type="range"
-                [min]="minBackgroundScale"
-                [max]="maxBackgroundScale"
-                step="5"
-                [value]="image.scale"
-                (input)="setBackgroundScale($any($event.target).value)"
+                min="0"
+                max="100"
+                step="1"
+                [value]="image.x"
+                (input)="setPosition($any($event.target).value, null)"
               />
-              <span class="field__value">{{ image.scale }}%</span>
+              <span class="field__value">{{ image.x }}%</span>
             </label>
+
+            <label class="field">
+              <span class="field__label">{{ 'settings.background.vertical' | t }}</span>
+              <input
+                type="range"
+                min="0"
+                max="100"
+                step="1"
+                [value]="image.y"
+                (input)="setPosition(null, $any($event.target).value)"
+              />
+              <span class="field__value">{{ image.y }}%</span>
+            </label>
+
+            <button type="button" class="link link--inline" (click)="centerBackground()">
+              {{ 'settings.background.center' | t }}
+            </button>
+          } @else {
+            <button type="button" class="secondary" (click)="chooseBackground()">
+              {{ 'settings.background.choose' | t }}
+            </button>
           }
 
-          <label class="field">
-            <span class="field__label">{{ 'settings.background.horizontal' | t }}</span>
-            <input
-              type="range"
-              min="0"
-              max="100"
-              step="1"
-              [value]="image.x"
-              (input)="setPosition($any($event.target).value, null)"
-            />
-            <span class="field__value">{{ image.x }}%</span>
-          </label>
-
-          <label class="field">
-            <span class="field__label">{{ 'settings.background.vertical' | t }}</span>
-            <input
-              type="range"
-              min="0"
-              max="100"
-              step="1"
-              [value]="image.y"
-              (input)="setPosition(null, $any($event.target).value)"
-            />
-            <span class="field__value">{{ image.y }}%</span>
-          </label>
-
-          <button type="button" class="link link--inline" (click)="centerBackground()">
-            {{ 'settings.background.center' | t }}
-          </button>
-        } @else {
-          <button type="button" class="secondary" (click)="chooseBackground()">
-            {{ 'settings.background.choose' | t }}
-          </button>
-        }
-
-        @if (problem(); as message) {
-          <p class="problem">{{ message }}</p>
-        }
-      </section>
-    </div>
-    <div
-      class="settings-panel"
-      role="tabpanel"
-      id="settings-panel-results"
-      aria-labelledby="settings-tab-results"
-      [hidden]="section() !== 'results'"
-    >
-      <!--
+          @if (problem(); as message) {
+            <p class="problem">{{ message }}</p>
+          }
+        </section>
+      </div>
+      <div
+        class="settings-panel"
+        role="tabpanel"
+        id="settings-panel-results"
+        aria-labelledby="settings-tab-results"
+        [hidden]="section() !== 'results'"
+      >
+        <!--
         La miniatura lee las mismas variables que la cuadrícula de verdad, así
         que cada cambio se ve aquí en el momento y sin tener que ejecutar nada.
       -->
-      <div class="grid-preview-dock">
-        <app-grid-preview [label]="'settings.grid.preview' | t" />
-      </div>
+        <div class="grid-preview-dock">
+          <app-grid-preview [label]="'settings.grid.preview' | t" />
+        </div>
 
-      <section class="section" id="settings-item-grid-background">
-        <h3 class="section__title">{{ 'settings.grid.background.title' | t }}</h3>
-        <p class="section__hint">{{ 'settings.grid.background.hint' | t }}</p>
-        <button
-          type="button"
-          class="secondary"
-          [disabled]="choosingBackground()"
-          (click)="chooseBackground('grid')"
-        >
-          {{
-            (grid().background ? 'settings.grid.background.replace' : 'settings.background.choose')
-              | t
-          }}
-        </button>
-        @if (grid().background; as image) {
-          <p class="file">
-            <app-icon name="folder-open" [size]="13" />
-            <span class="file__name">{{ image.name }}</span>
+        <section class="section" id="settings-item-grid-background">
+          <h3 class="section__title">{{ 'settings.grid.background.title' | t }}</h3>
+          <p class="section__hint">{{ 'settings.grid.background.hint' | t }}</p>
+          <button
+            type="button"
+            class="secondary"
+            [disabled]="choosingBackground()"
+            (click)="chooseBackground('grid')"
+          >
+            {{
+              (grid().background
+                ? 'settings.grid.background.replace'
+                : 'settings.background.choose'
+              ) | t
+            }}
+          </button>
+          @if (grid().background; as image) {
+            <p class="file">
+              <app-icon name="folder-open" [size]="13" />
+              <span class="file__name">{{ image.name }}</span>
+              <button
+                type="button"
+                class="link"
+                [disabled]="choosingBackground()"
+                (click)="clearBackground('grid')"
+              >
+                {{ 'settings.background.remove' | t }}
+              </button>
+            </p>
+            <label class="field">
+              <span class="field__label">{{ 'settings.background.intensity' | t }}</span>
+              <input
+                type="range"
+                min="0"
+                [max]="maxOpacity"
+                step="1"
+                [value]="image.opacity"
+                (input)="setGridBackground({ opacity: +$any($event.target).value })"
+              />
+              <span class="field__value">{{ image.opacity }}%</span>
+            </label>
+            <div
+              class="choice choice--wrap"
+              role="group"
+              [attr.aria-label]="'settings.background.fitGroup' | t"
+            >
+              @for (fit of fits; track fit.value) {
+                <button
+                  type="button"
+                  class="choice__item"
+                  [class.is-active]="image.fit === fit.value"
+                  [attr.aria-pressed]="image.fit === fit.value"
+                  (click)="setGridBackground({ fit: fit.value })"
+                >
+                  {{ fit.label | t }}
+                </button>
+              }
+            </div>
+            @if (image.fit === 'tile' || image.fit === 'scale') {
+              <label class="field">
+                <span class="field__label">{{ 'settings.background.size' | t }}</span>
+                <input
+                  type="range"
+                  [min]="minBackgroundScale"
+                  [max]="maxBackgroundScale"
+                  step="5"
+                  [value]="image.scale"
+                  (input)="setGridBackground({ scale: +$any($event.target).value })"
+                />
+                <span class="field__value">{{ image.scale }}%</span>
+              </label>
+            }
+            <label class="field">
+              <span class="field__label">{{ 'settings.background.horizontal' | t }}</span>
+              <input
+                type="range"
+                min="0"
+                max="100"
+                step="1"
+                [value]="image.x"
+                (input)="setGridBackground({ x: +$any($event.target).value })"
+              />
+              <span class="field__value">{{ image.x }}%</span>
+            </label>
+            <label class="field">
+              <span class="field__label">{{ 'settings.background.vertical' | t }}</span>
+              <input
+                type="range"
+                min="0"
+                max="100"
+                step="1"
+                [value]="image.y"
+                (input)="setGridBackground({ y: +$any($event.target).value })"
+              />
+              <span class="field__value">{{ image.y }}%</span>
+            </label>
+            <button type="button" class="link link--inline" (click)="centerGridBackground()">
+              {{ 'settings.background.center' | t }}
+            </button>
+          }
+          @if (gridProblem(); as message) {
+            <p class="problem" role="alert">{{ message }}</p>
+          }
+        </section>
+
+        <section class="section">
+          <h3 class="section__title">{{ 'settings.grid.title' | t }}</h3>
+          <p class="section__hint">{{ 'settings.grid.hint' | t }}</p>
+
+          <div class="field" id="settings-item-grid-font-size">
+            <span class="field__label">{{ 'settings.grid.size' | t }}</span>
+            <div
+              class="choice choice--wrap"
+              role="group"
+              [attr.aria-label]="'settings.grid.sizeGroup' | t"
+            >
+              @for (size of gridFontSizes; track size) {
+                <button
+                  type="button"
+                  class="choice__item choice__item--compact"
+                  [class.is-active]="grid().fontSize === size"
+                  [attr.aria-pressed]="grid().fontSize === size"
+                  (click)="setGrid({ fontSize: size })"
+                >
+                  {{ size }}
+                </button>
+              }
+            </div>
             <button
               type="button"
-              class="link"
-              [disabled]="choosingBackground()"
-              (click)="clearBackground('grid')"
+              class="link link--inline"
+              [disabled]="gridSizeIsDefault()"
+              (click)="resetGridSize()"
             >
-              {{ 'settings.background.remove' | t }}
+              {{ 'settings.grid.resetSize' | t }}
             </button>
-          </p>
-          <label class="field">
-            <span class="field__label">{{ 'settings.background.intensity' | t }}</span>
-            <input
-              type="range"
-              min="0"
-              [max]="maxOpacity"
-              step="1"
-              [value]="image.opacity"
-              (input)="setGridBackground({ opacity: +$any($event.target).value })"
-            />
-            <span class="field__value">{{ image.opacity }}%</span>
-          </label>
-          <div
-            class="choice choice--wrap"
-            role="group"
-            [attr.aria-label]="'settings.background.fitGroup' | t"
-          >
-            @for (fit of fits; track fit.value) {
+          </div>
+
+          <div class="field" id="settings-item-grid-font">
+            <span class="field__label">{{ 'settings.grid.font' | t }}</span>
+            <div class="choice" role="group" [attr.aria-label]="'settings.grid.fontGroup' | t">
               <button
                 type="button"
                 class="choice__item"
-                [class.is-active]="image.fit === fit.value"
-                [attr.aria-pressed]="image.fit === fit.value"
-                (click)="setGridBackground({ fit: fit.value })"
+                [class.is-active]="grid().font === 'mono'"
+                [attr.aria-pressed]="grid().font === 'mono'"
+                (click)="setGrid({ font: 'mono' })"
               >
-                {{ fit.label | t }}
+                {{ 'settings.grid.font.mono' | t }}
               </button>
-            }
-          </div>
-          @if (image.fit === 'tile' || image.fit === 'scale') {
-            <label class="field">
-              <span class="field__label">{{ 'settings.background.size' | t }}</span>
-              <input
-                type="range"
-                [min]="minBackgroundScale"
-                [max]="maxBackgroundScale"
-                step="5"
-                [value]="image.scale"
-                (input)="setGridBackground({ scale: +$any($event.target).value })"
-              />
-              <span class="field__value">{{ image.scale }}%</span>
-            </label>
-          }
-          <label class="field">
-            <span class="field__label">{{ 'settings.background.horizontal' | t }}</span>
-            <input
-              type="range"
-              min="0"
-              max="100"
-              step="1"
-              [value]="image.x"
-              (input)="setGridBackground({ x: +$any($event.target).value })"
-            />
-            <span class="field__value">{{ image.x }}%</span>
-          </label>
-          <label class="field">
-            <span class="field__label">{{ 'settings.background.vertical' | t }}</span>
-            <input
-              type="range"
-              min="0"
-              max="100"
-              step="1"
-              [value]="image.y"
-              (input)="setGridBackground({ y: +$any($event.target).value })"
-            />
-            <span class="field__value">{{ image.y }}%</span>
-          </label>
-          <button type="button" class="link link--inline" (click)="centerGridBackground()">
-            {{ 'settings.background.center' | t }}
-          </button>
-        }
-        @if (gridProblem(); as message) {
-          <p class="problem" role="alert">{{ message }}</p>
-        }
-      </section>
-
-      <section class="section">
-        <h3 class="section__title">{{ 'settings.grid.title' | t }}</h3>
-        <p class="section__hint">{{ 'settings.grid.hint' | t }}</p>
-
-        <div class="field" id="settings-item-grid-font-size">
-          <span class="field__label">{{ 'settings.grid.size' | t }}</span>
-          <div
-            class="choice choice--wrap"
-            role="group"
-            [attr.aria-label]="'settings.grid.sizeGroup' | t"
-          >
-            @for (size of gridFontSizes; track size) {
               <button
                 type="button"
-                class="choice__item choice__item--compact"
-                [class.is-active]="grid().fontSize === size"
-                [attr.aria-pressed]="grid().fontSize === size"
-                (click)="setGrid({ fontSize: size })"
+                class="choice__item"
+                [class.is-active]="grid().font === 'ui'"
+                [attr.aria-pressed]="grid().font === 'ui'"
+                (click)="setGrid({ font: 'ui' })"
               >
-                {{ size }}
+                {{ 'settings.grid.font.ui' | t }}
               </button>
-            }
+            </div>
           </div>
+
+          <label class="checkbox" id="settings-item-grid-zebra">
+            <input
+              type="checkbox"
+              [checked]="grid().zebra"
+              (change)="setGrid({ zebra: $any($event.target).checked })"
+            />
+            <span>
+              {{ 'settings.grid.zebra' | t }}
+              <span class="checkbox__hint">{{ 'settings.grid.zebraHint' | t }}</span>
+            </span>
+          </label>
+        </section>
+
+        <section class="section" id="settings-item-grid-colors">
+          <h3 class="section__title">{{ 'settings.grid.colors.title' | t }}</h3>
+          <p class="section__hint">{{ 'settings.grid.colors.hint' | t }}</p>
+
+          <ul class="grid-colors">
+            @for (item of gridColors; track item.key) {
+              <li class="grid-colors__item">
+                <label class="swatch swatch--pick" [style.--swatch]="gridColorValues()[item.key]">
+                  <input
+                    type="color"
+                    [value]="gridColorValues()[item.key]"
+                    [attr.aria-label]="'settings.grid.colorLabel' | t: { name: item.label | t }"
+                    (change)="setGridColor(item.key, $any($event.target).value)"
+                  />
+                </label>
+                <span class="grid-colors__label">{{ item.label | t }}</span>
+                @if (grid().colors[item.key]) {
+                  <button type="button" class="link" (click)="setGridColor(item.key, null)">
+                    {{ 'settings.useTheme' | t }}
+                  </button>
+                }
+              </li>
+            }
+          </ul>
+
           <button
             type="button"
             class="link link--inline"
-            [disabled]="gridSizeIsDefault()"
-            (click)="resetGridSize()"
+            [disabled]="!gridCustomized()"
+            (click)="resetGrid()"
           >
-            {{ 'settings.grid.resetSize' | t }}
+            {{ 'settings.grid.reset' | t }}
           </button>
-        </div>
-
-        <div class="field" id="settings-item-grid-font">
-          <span class="field__label">{{ 'settings.grid.font' | t }}</span>
-          <div class="choice" role="group" [attr.aria-label]="'settings.grid.fontGroup' | t">
-            <button
-              type="button"
-              class="choice__item"
-              [class.is-active]="grid().font === 'mono'"
-              [attr.aria-pressed]="grid().font === 'mono'"
-              (click)="setGrid({ font: 'mono' })"
-            >
-              {{ 'settings.grid.font.mono' | t }}
-            </button>
-            <button
-              type="button"
-              class="choice__item"
-              [class.is-active]="grid().font === 'ui'"
-              [attr.aria-pressed]="grid().font === 'ui'"
-              (click)="setGrid({ font: 'ui' })"
-            >
-              {{ 'settings.grid.font.ui' | t }}
-            </button>
-          </div>
-        </div>
-
-        <label class="checkbox" id="settings-item-grid-zebra">
-          <input
-            type="checkbox"
-            [checked]="grid().zebra"
-            (change)="setGrid({ zebra: $any($event.target).checked })"
-          />
-          <span>
-            {{ 'settings.grid.zebra' | t }}
-            <span class="checkbox__hint">{{ 'settings.grid.zebraHint' | t }}</span>
-          </span>
-        </label>
-      </section>
-
-      <section class="section" id="settings-item-grid-colors">
-        <h3 class="section__title">{{ 'settings.grid.colors.title' | t }}</h3>
-        <p class="section__hint">{{ 'settings.grid.colors.hint' | t }}</p>
-
-        <ul class="grid-colors">
-          @for (item of gridColors; track item.key) {
-            <li class="grid-colors__item">
-              <label class="swatch swatch--pick" [style.--swatch]="gridColorValues()[item.key]">
-                <input
-                  type="color"
-                  [value]="gridColorValues()[item.key]"
-                  [attr.aria-label]="'settings.grid.colorLabel' | t: { name: item.label | t }"
-                  (change)="setGridColor(item.key, $any($event.target).value)"
-                />
-              </label>
-              <span class="grid-colors__label">{{ item.label | t }}</span>
-              @if (grid().colors[item.key]) {
-                <button type="button" class="link" (click)="setGridColor(item.key, null)">
-                  {{ 'settings.useTheme' | t }}
-                </button>
-              }
-            </li>
-          }
-        </ul>
-
-        <button
-          type="button"
-          class="link link--inline"
-          [disabled]="!gridCustomized()"
-          (click)="resetGrid()"
-        >
-          {{ 'settings.grid.reset' | t }}
-        </button>
-      </section>
-    </div>
-    <div
-      class="settings-panel"
-      role="tabpanel"
-      id="settings-panel-privacy"
-      aria-labelledby="settings-tab-privacy"
-      [hidden]="section() !== 'privacy'"
-    >
-      <app-privacy-notice id="settings-item-privacy" />
-    </div>
-    <div
-      class="settings-panel"
-      role="tabpanel"
-      id="settings-panel-whatsNew"
-      aria-labelledby="settings-tab-whatsNew"
-      [hidden]="section() !== 'whatsNew'"
-    >
-      @for (note of releaseNotes(); track note.version) {
-        <section
-          class="section release"
-          [attr.id]="$first ? 'settings-item-whats-new' : null"
-        >
-          <h3 class="section__title release__head">
-            <span>{{ 'settings.whatsNew.version' | t: { version: note.version } }}</span>
-            @if (note.version === updates.info()?.version) {
-              <span class="release__badge">{{ 'settings.whatsNew.installed' | t }}</span>
-            }
-          </h3>
-          <p class="section__hint">{{ note.dateLabel }}</p>
-          <ul class="release__items">
-            @for (item of note.items; track item) {
-              <li>{{ item | t }}</li>
-            }
-          </ul>
         </section>
-      }
-    </div>
-    <div
-      class="settings-panel"
-      role="tabpanel"
-      id="settings-panel-about"
-      aria-labelledby="settings-tab-about"
-      [hidden]="section() !== 'about'"
-    >
-      <section class="section update" id="settings-item-updates">
-        <h3 class="section__title">{{ 'settings.about.title' | t }}</h3>
+      </div>
+      <div
+        class="settings-panel"
+        role="tabpanel"
+        id="settings-panel-privacy"
+        aria-labelledby="settings-tab-privacy"
+        [hidden]="section() !== 'privacy'"
+      >
+        <app-privacy-notice id="settings-item-privacy" />
+      </div>
+      <div
+        class="settings-panel"
+        role="tabpanel"
+        id="settings-panel-whatsNew"
+        aria-labelledby="settings-tab-whatsNew"
+        [hidden]="section() !== 'whatsNew'"
+      >
+        @for (note of releaseNotes(); track note.version) {
+          <section class="section release" [attr.id]="$first ? 'settings-item-whats-new' : null">
+            <h3 class="section__title release__head">
+              <span>{{ 'settings.whatsNew.version' | t: { version: note.version } }}</span>
+              @if (note.version === updates.info()?.version) {
+                <span class="release__badge">{{ 'settings.whatsNew.installed' | t }}</span>
+              }
+            </h3>
+            <p class="section__hint">{{ note.dateLabel }}</p>
+            <ul class="release__items">
+              @for (item of note.items; track item) {
+                <li>{{ item | t }}</li>
+              }
+            </ul>
+          </section>
+        }
+      </div>
+      <div
+        class="settings-panel"
+        role="tabpanel"
+        id="settings-panel-about"
+        aria-labelledby="settings-tab-about"
+        [hidden]="section() !== 'about'"
+      >
+        <section class="section update" id="settings-item-updates">
+          <h3 class="section__title">{{ 'settings.about.title' | t }}</h3>
 
-        @if (updates.info(); as info) {
-          <div class="update__identity">
-            <strong>{{ 'settings.about.product' | t: { version: appVersion() } }}</strong>
-            <span>{{ variantLabel() }}</span>
-          </div>
+          @if (updates.info(); as info) {
+            <div class="update__identity">
+              <strong>{{ 'settings.about.product' | t: { version: appVersion() } }}</strong>
+              <span>{{ variantLabel() }}</span>
+            </div>
 
-          @if (info.updatesEnabled) {
-            <label class="checkbox">
-              <input
-                type="checkbox"
-                [checked]="updates.autoCheck() === true"
-                (change)="toggleAutoCheck($event)"
-              />
-              <span>
-                {{ 'settings.about.autoCheck' | t }}
-                <span class="checkbox__hint">{{ 'settings.about.autoCheckHint' | t }}</span>
-              </span>
-            </label>
-          }
+            @if (info.updatesEnabled) {
+              <label class="checkbox">
+                <input
+                  type="checkbox"
+                  [checked]="updates.autoCheck() === true"
+                  (change)="toggleAutoCheck($event)"
+                />
+                <span>
+                  {{ 'settings.about.autoCheck' | t }}
+                  <span class="checkbox__hint">{{ 'settings.about.autoCheckHint' | t }}</span>
+                </span>
+              </label>
+            }
 
-          @switch (updates.state()) {
-            @case ('undecided') {
-              <p class="update__status">{{ 'settings.about.undecided' | t }}</p>
-            }
-            @case ('disabled') {
-              <p class="section__hint">{{ disabledReason() }}</p>
-            }
-            @case ('checking') {
-              <p class="update__status">{{ 'settings.about.checking' | t }}</p>
-            }
-            @case ('current') {
-              <p class="update__status update__status--success">
-                {{ 'settings.about.current' | t }}
-              </p>
-            }
-            @case ('available') {
-              @if (updates.available(); as release) {
-                <div class="update__release">
-                  <strong>{{
-                    'settings.about.available' | t: { version: release.version }
-                  }}</strong>
-                  @if (release.notes) {
-                    <p class="update__notes">{{ release.notes }}</p>
-                  }
+            @switch (updates.state()) {
+              @case ('undecided') {
+                <p class="update__status">{{ 'settings.about.undecided' | t }}</p>
+              }
+              @case ('disabled') {
+                <p class="section__hint">{{ disabledReason() }}</p>
+              }
+              @case ('checking') {
+                <p class="update__status">{{ 'settings.about.checking' | t }}</p>
+              }
+              @case ('current') {
+                <p class="update__status update__status--success">
+                  {{ 'settings.about.current' | t }}
+                </p>
+              }
+              @case ('available') {
+                @if (updates.available(); as release) {
+                  <div class="update__release">
+                    <strong>{{
+                      'settings.about.available' | t: { version: release.version }
+                    }}</strong>
+                    @if (release.notes) {
+                      <p class="update__notes">{{ release.notes }}</p>
+                    }
+                  </div>
+                  <button type="button" class="primary update__action" (click)="updates.apply()">
+                    {{ 'settings.about.install' | t }}
+                  </button>
+                }
+              }
+              @case ('downloading') {
+                <div class="update__progress">
+                  <div class="update__progress-head">
+                    <span>{{ 'settings.about.downloading' | t }}</span>
+                    @if (updates.percent(); as percent) {
+                      <span>{{ percent }}%</span>
+                    }
+                  </div>
+                  <progress
+                    [value]="updates.downloaded()"
+                    [max]="updates.total() || undefined"
+                  ></progress>
                 </div>
-                <button type="button" class="primary update__action" (click)="updates.apply()">
-                  {{ 'settings.about.install' | t }}
+              }
+              @case ('installing') {
+                <p class="update__status">{{ 'settings.about.installing' | t }}</p>
+              }
+              @case ('error') {
+                <p class="problem">{{ updates.error() }}</p>
+                <button type="button" class="secondary" (click)="updates.check()">
+                  {{ 'common.retry' | t }}
                 </button>
               }
             }
-            @case ('downloading') {
-              <div class="update__progress">
-                <div class="update__progress-head">
-                  <span>{{ 'settings.about.downloading' | t }}</span>
-                  @if (updates.percent(); as percent) {
-                    <span>{{ percent }}%</span>
-                  }
-                </div>
-                <progress
-                  [value]="updates.downloaded()"
-                  [max]="updates.total() || undefined"
-                ></progress>
-              </div>
-            }
-            @case ('installing') {
-              <p class="update__status">{{ 'settings.about.installing' | t }}</p>
-            }
-            @case ('error') {
-              <p class="problem">{{ updates.error() }}</p>
-              <button type="button" class="secondary" (click)="updates.check()">
-                {{ 'common.retry' | t }}
+
+            @if (
+              info.updatesEnabled &&
+              updates.state() !== 'error' &&
+              updates.state() !== 'checking' &&
+              updates.state() !== 'downloading' &&
+              updates.state() !== 'installing'
+            ) {
+              <button type="button" class="link" (click)="updates.check()">
+                {{ 'settings.about.check' | t }}
               </button>
             }
-          }
-
-          @if (
-            info.updatesEnabled &&
-            updates.state() !== 'error' &&
-            updates.state() !== 'checking' &&
-            updates.state() !== 'downloading' &&
-            updates.state() !== 'installing'
-          ) {
-            <button type="button" class="link" (click)="updates.check()">
-              {{ 'settings.about.check' | t }}
-            </button>
-          }
-        } @else {
-          @if (updates.state() === 'error') {
-            <p class="problem">{{ updates.error() }}</p>
-            <button type="button" class="secondary" (click)="updates.initialize()">
-              {{ 'common.retry' | t }}
-            </button>
           } @else {
-            <p class="update__status">{{ 'settings.about.reading' | t }}</p>
+            @if (updates.state() === 'error') {
+              <p class="problem">{{ updates.error() }}</p>
+              <button type="button" class="secondary" (click)="updates.initialize()">
+                {{ 'common.retry' | t }}
+              </button>
+            } @else {
+              <p class="update__status">{{ 'settings.about.reading' | t }}</p>
+            }
           }
-        }
-        <!--
+          <!--
         Lo que hace falta para contar un fallo, en un archivo.
 
         Va aquí y no escondido en un menú porque el momento en que se necesita es
         el peor para buscarlo. Lo que lleva dentro está pensado para poder
         enseñarlo: los registros van saneados desde que se escriben.
       -->
-        <div class="diagnostics" id="settings-item-diagnostics">
-          <button
-            type="button"
-            class="secondary"
-            [disabled]="savingDiagnostics()"
-            (click)="saveDiagnostics()"
-          >
-            {{
-              (savingDiagnostics() ? 'settings.diagnostics.preparing' : 'settings.diagnostics.save')
-                | t
-            }}
-          </button>
+          <div class="diagnostics" id="settings-item-diagnostics">
+            <button
+              type="button"
+              class="secondary"
+              [disabled]="savingDiagnostics()"
+              (click)="saveDiagnostics()"
+            >
+              {{
+                (savingDiagnostics()
+                  ? 'settings.diagnostics.preparing'
+                  : 'settings.diagnostics.save'
+                ) | t
+              }}
+            </button>
 
-          <p class="section__hint">{{ 'settings.diagnostics.hint' | t }}</p>
+            <p class="section__hint">{{ 'settings.diagnostics.hint' | t }}</p>
 
-          @if (diagnosticsMessage(); as mensaje) {
-            <p class="section__hint">{{ mensaje }}</p>
-          }
-        </div>
-      </section>
+            @if (diagnosticsMessage(); as mensaje) {
+              <p class="section__hint">{{ mensaje }}</p>
+            }
+          </div>
+        </section>
 
-      <!--
+        <!--
         Los avisos que la GPL pide enseñar en una interfaz interactiva: autoría,
         que no hay garantía y dónde leer la licencia. Sin enlace: el diálogo no
         abre el navegador, y la copia que importa es la que viaja instalada.
       -->
-      <section class="section license" id="settings-item-license">
-        <h3 class="section__title">{{ 'settings.license.title' | t }}</h3>
-        <!-- Una frase por párrafo, con los nombres de archivo dentro: partirla
+        <section class="section license" id="settings-item-license">
+          <h3 class="section__title">{{ 'settings.license.title' | t }}</h3>
+          <!-- Una frase por párrafo, con los nombres de archivo dentro: partirla
              impediría traducirla, porque cada idioma los coloca en otro sitio. -->
-        <p class="license__text">
-          @for (part of licenseGrant(); track $index) {
-            @if (part.tag) {
-              <code>{{ part.text }}</code>
-            } @else {
-              <!-- En su propio elemento: suelto, el texto arrastra los saltos de
+          <p class="license__text">
+            @for (part of licenseGrant(); track $index) {
+              @if (part.tag) {
+                <code>{{ part.text }}</code>
+              } @else {
+                <!-- En su propio elemento: suelto, el texto arrastra los saltos de
                    línea de alrededor y aparece un espacio antes del punto. -->
-              <span>{{ part.text }}</span>
-            }
-          }
-        </p>
-        <p class="section__hint">
-          @for (part of licenseWarranty(); track $index) {
-            @switch (part.tag) {
-              @case ('url') {
-                <span class="license__url">{{ part.text }}</span>
-              }
-              @case (null) {
                 <span>{{ part.text }}</span>
               }
-              @default {
-                <code>{{ part.text }}</code>
+            }
+          </p>
+          <p class="section__hint">
+            @for (part of licenseWarranty(); track $index) {
+              @switch (part.tag) {
+                @case ('url') {
+                  <span class="license__url">{{ part.text }}</span>
+                }
+                @case (null) {
+                  <span>{{ part.text }}</span>
+                }
+                @default {
+                  <code>{{ part.text }}</code>
+                }
               }
             }
-          }
-        </p>
-      </section>
-    </div>
+          </p>
+        </section>
+      </div>
     </div>
   </div>
 

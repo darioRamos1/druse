@@ -369,13 +369,34 @@ const SETTINGS_INDEX: readonly SettingsEntry[] = [
  * textos, y eso depende de cómo esté redactado cada título en cada idioma.
  */
 const STOP_WORDS = new Set([
-  'de', 'del', 'la', 'las', 'el', 'los', 'un', 'una', 'y', 'en', 'para', 'con',
-  'the', 'of', 'a', 'an', 'to', 'for', 'and', 'in', 'my',
+  'de',
+  'del',
+  'la',
+  'las',
+  'el',
+  'los',
+  'un',
+  'una',
+  'y',
+  'en',
+  'para',
+  'con',
+  'the',
+  'of',
+  'a',
+  'an',
+  'to',
+  'for',
+  'and',
+  'in',
+  'my',
 ]);
 
 /** Lo escrito en palabras útiles; si todas son vacías, se respetan tal cual. */
 function searchWords(raw: string): string[] {
-  const all = fold(raw).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const all = fold(raw)
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean);
   const useful = all.filter((word) => !STOP_WORDS.has(word));
 
   return useful.length ? useful : all;
@@ -440,7 +461,9 @@ export class SettingsDialog {
     for (const entry of SETTINGS_INDEX) {
       const title = this._i18n.t(entry.title);
       const where = this._i18n.t(
-        entry.section ? this.sections.find((item) => item.id === entry.section)!.label : 'settings.title',
+        entry.section
+          ? this.sections.find((item) => item.id === entry.section)!.label
+          : 'settings.title',
       );
       const foldedTitle = fold(title);
       const rest = fold(`${where} ${this._i18n.t(entry.keywords)}`);
@@ -570,7 +593,6 @@ export class SettingsDialog {
     target.classList.add('is-found');
     this._foundTimer = setTimeout(() => target.classList.remove('is-found'), FOUND_MS);
   }
-
 
   protected selectSection(section: SettingsSection): void {
     this.section.set(section);

@@ -135,9 +135,9 @@ describe('ProcedureRunner', () => {
 
     input.value = '7';
     input.dispatchEvent(new Event('input'));
-    const nulo = fixture.nativeElement.querySelectorAll('.parameter')[1].querySelectorAll(
-      '.modes button',
-    )[1] as HTMLButtonElement;
+    const nulo = fixture.nativeElement
+      .querySelectorAll('.parameter')[1]
+      .querySelectorAll('.modes button')[1] as HTMLButtonElement;
     nulo.click();
     fixture.detectChanges();
 
