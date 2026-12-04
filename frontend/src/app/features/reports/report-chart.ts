@@ -225,23 +225,56 @@ export function categoryGroups(
 }
 
 /**
- * Lo razonable para empezar: la primera columna que no es número y la primera
- * que sí. En una línea, la primera fecha, si la hay.
+ * La columna de texto que mejor agrupa: la de menos valores distintos, siempre
+ * que haya más de uno. Así en «usuario / rol» las barras agrupan por rol y no
+ * por usuario (una barra por persona no resume nada). Sin filas, o si ninguna
+ * tiene más de un valor, devuelve `null` y quien llama sigue con la primera
+ * columna que no es número, como antes.
+ */
+function bestTextCategory(
+  columns: readonly ReportColumn[],
+  rows: readonly (readonly ReportValue[])[],
+): string | null {
+  if (rows.length === 0) {
+    return null;
+  }
+
+  const grouping = columns
+    .map((column, ordinal) => ({ column, ordinal }))
+    .filter(({ column }) => !isNumericColumn(column) && !isDateColumn(column))
+    .map(({ column, ordinal }) => ({
+      name: column.name,
+      distinct: new Set(rows.map((row) => (row[ordinal] === null ? null : String(row[ordinal]))))
+        .size,
+    }))
+    .filter((entry) => entry.distinct > 1)
+    .sort((a, b) => a.distinct - b.distinct)[0];
+
+  return grouping?.name ?? null;
+}
+
+/**
+ * Lo razonable para empezar: la columna de texto que mejor agrupa (la primera si
+ * no hay filas con que medirlo) y la primera numérica. En una línea, la primera
+ * fecha, si la hay. Sin ninguna numérica no hay nada que sumar, así que se
+ * cuentan filas.
  */
 export function defaultSettings(
   visual: ReportVisualKind,
   columns: readonly ReportColumn[],
+  rows: readonly (readonly ReportValue[])[] = [],
 ): ReportSettings {
   const numbers = columns.filter(isNumericColumn);
   const category =
     (visual === 'Line' ? columns.find(isDateColumn)?.name : undefined) ??
+    (visual === 'Bar' ? bestTextCategory(columns, rows) : null) ??
     columns.find((column) => !isNumericColumn(column))?.name ??
     null;
 
   return {
     category: visual === 'Bar' || visual === 'Line' ? category : null,
     value: visual === 'Table' ? null : (numbers[0]?.name ?? null),
-    aggregate: 'Sum',
+    aggregate: numbers.length === 0 ? 'Count' : 'Sum',
     target: visual === 'Indicator' ? (numbers[1]?.name ?? null) : null,
     columns: [],
     sort: 'category',

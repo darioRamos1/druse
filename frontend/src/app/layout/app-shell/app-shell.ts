@@ -82,11 +82,12 @@ import { ShortcutsSheet } from '../shortcuts-sheet/shortcuts-sheet';
 import { AiPanel } from '../../features/ai/ai-panel/ai-panel';
 import { sqlitePlan } from '../../core/ai/ai-plans';
 import { AiPlanAttachment } from '../../shared/models/ai';
-import { AiErrorAttachment } from '../../shared/models/ai';
+import { AiErrorAttachment, AiSelectionAttachment } from '../../shared/models/ai';
 import { AiRowsRequest } from '../../core/ai/ai-rows';
 import { AiProviderDialog } from '../../features/ai/ai-provider-dialog/ai-provider-dialog';
 import { AiStore } from '../../core/ai/ai-store';
 import { resolveAiDatabase } from '../../core/ai/ai-context';
+import { fileNameOf } from '../../shared/util/file-name';
 
 /** Límites de arrastre de los paneles, en píxeles. */
 const SIDEBAR_MIN = 200;
@@ -189,6 +190,7 @@ export class AppShell {
   protected readonly aiProvidersOpen = signal(false);
   protected readonly aiTableRequest = signal<DatabaseObject | null>(null);
   protected readonly aiErrorRequest = signal<AiErrorAttachment | null>(null);
+  protected readonly aiSelectionRequest = signal<AiSelectionAttachment | null>(null);
   protected readonly aiRowsRequest = signal<AiRowsRequest | null>(null);
   protected readonly aiPlanRequest = signal<AiPlanAttachment | null>(null);
   protected readonly analyzablePlan = computed(() => {
@@ -290,6 +292,50 @@ export class AppShell {
     this.aiErrorRequest.set({ source: { ...attachment.source }, error: { ...attachment.error } });
     this.aiOpen.set(true);
     void this._ai.refresh();
+  }
+
+  /**
+   * «Explicar selección»: el asistente recibe solo el texto marcado.
+   *
+   * Se toma la selección y no `activeFragment()`, que sin selección devolvería
+   * la instrucción del cursor: quien no marcó nada no ha elegido qué contar.
+   */
+  protected explainSelection(): void {
+    const selection = this._selection;
+    if (!selection.hasSelection || !selection.text.trim()) return;
+    const source = this.aiContext().source;
+    // Cada clic es una elección nueva, incluso para el mismo fragmento.
+    this.aiSelectionRequest.set({ source: { ...source }, sql: selection.text });
+    this.aiOpen.set(true);
+    void this._ai.refresh();
+  }
+
+  /**
+   * Del asistente al compositor visual: unir tablas sin IA. Si ya se habían
+   * elegido tablas en la conversación, el compositor arranca con ellas.
+   */
+  protected composeFromAssistant(tables: readonly DatabaseObject[]): void {
+    const connectionId = this.aiContext().source.connectionId;
+    const [first, ...related] = tables.filter((table) => table.kind === 'table');
+    if (!connectionId || !first) {
+      this._store.notify(this._i18n.t('ai.join.pickInExplorer'));
+      return;
+    }
+    this.openBuilder(
+      {
+        id: `ai-compose:${connectionId}:${first.id}`,
+        label: first.name,
+        kind: 'table',
+        depth: 0,
+        expandable: false,
+        expanded: false,
+        loading: false,
+        source: first,
+        connectionId,
+      },
+      null,
+      related,
+    );
   }
 
   /**
@@ -619,7 +665,12 @@ export class AppShell {
         return;
 
       case 'focus-editor':
-        if ((event.target as HTMLElement | null)?.closest?.('.ai, .ai-resize')) {
+        // El botón «Asistente» de la barra también cuenta como «dentro»: con el
+        // panel abierto, Escape sobre él lo cierra en vez de saltar al editor.
+        if (
+          this.aiOpen() &&
+          (event.target as HTMLElement | null)?.closest?.('.ai, .ai-resize, app-top-bar .assistant')
+        ) {
           event.preventDefault();
           this.closeAssistant();
           return;
@@ -1182,7 +1233,7 @@ export class AppShell {
     // se quedaba en «C:\Users\…» recortado: lo que distingue un archivo de otro
     // es su nombre. Su esquema es siempre `main`, que no añade nada.
     if (this.activeEngine() === 'sqlite') {
-      return database.split(/[\\/]/).pop() || database;
+      return fileNameOf(database);
     }
 
     const schemas = this._store.schemaIndex().schemas;

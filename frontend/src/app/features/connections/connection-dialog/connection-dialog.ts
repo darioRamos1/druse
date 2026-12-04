@@ -42,6 +42,7 @@ import {
 import { Icon } from '../../../shared/ui/icon/icon';
 import { DialogFocus } from '../../../shared/a11y/dialog-focus';
 import { DialogBackdrop } from '../../../shared/a11y/dialog-backdrop';
+import { fileNameOf } from '../../../shared/util/file-name';
 
 /**
  * Un motor tal y como se ofrece en el formulario.
@@ -606,7 +607,7 @@ export class ConnectionDialog {
   private useFile(path: string): void {
     this.database.set(path);
     if (!this.name().trim()) {
-      const file = path.split(/[\\/]/).pop() ?? '';
+      const file = fileNameOf(path);
       this.name.set(file.replace(/\.(sqlite3?|db3?|s3db)$/i, '') || file);
     }
   }
@@ -953,7 +954,9 @@ export class ConnectionDialog {
     if (this.probeField() !== field) return null;
     const keys: Record<FailedField, string> = {
       host: 'connection.failedField.host',
-      database: this.esArchivo() ? 'connection.failedField.file' : 'connection.failedField.database',
+      database: this.esArchivo()
+        ? 'connection.failedField.file'
+        : 'connection.failedField.database',
       password: 'connection.failedField.password',
     };
     return this._i18n.t(keys[field as FailedField]);
@@ -966,9 +969,7 @@ export class ConnectionDialog {
     if (!field) return;
     // Tras pintar el aviso: el campo ya está marcado cuando recibe el foco.
     queueMicrotask(() =>
-      this._host.nativeElement
-        .querySelector<HTMLInputElement>(`[data-field="${field}"]`)
-        ?.focus(),
+      this._host.nativeElement.querySelector<HTMLInputElement>(`[data-field="${field}"]`)?.focus(),
     );
   }
 

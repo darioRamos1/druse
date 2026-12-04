@@ -2,7 +2,13 @@
   <span class="head__title">{{ 'ai.title' | t }}</span>
 
   @if (turns().length > 0) {
-    <button type="button" class="head__action" (click)="clear()" [title]="'ai.restart' | t" [attr.aria-label]="'ai.restart' | t">
+    <button
+      type="button"
+      class="head__action"
+      (click)="clear()"
+      [title]="'ai.restart' | t"
+      [attr.aria-label]="'ai.restart' | t"
+    >
       <app-icon name="plus" [size]="12" />
     </button>
   }
@@ -139,8 +145,19 @@
         @if (errorAttachment()) {
           <p class="empty__text empty__pending">{{ 'ai.executionError.pending' | t }}</p>
         }
+        @if (selectionAttachment()) {
+          <p class="empty__text empty__pending">{{ 'ai.selection.pending' | t }}</p>
+        }
         <button type="button" class="btn btn--primary" (click)="configure.emit()">
           {{ 'ai.configureOne' | t }}
+        </button>
+        <!--
+          Unir tablas no necesita IA: el compositor visual lo hace con lo que ya
+          está en el explorador. Se ofrece aquí para que quien aún no ha
+          configurado un proveedor no se quede sin camino.
+        -->
+        <button type="button" class="empty__link" (click)="openComposer()">
+          {{ 'ai.join.composerNoAi' | t }}
         </button>
       </div>
     } @else if (turns().length === 0) {
@@ -167,6 +184,15 @@
         navegador no puede hacer.
       -->
         <div class="starters">
+          @if (selectionAvailable()) {
+            <button type="button" class="starter" (click)="explainSelection.emit()">
+              <app-icon name="format" [size]="14" />
+              <span class="starter__text">
+                <span class="starter__title">{{ 'ai.starter.selectionTitle' | t }}</span>
+                <span class="starter__hint">{{ 'ai.starter.selectionHint' | t }}</span>
+              </span>
+            </button>
+          }
           <button type="button" class="starter" (click)="ask('ai.starter.explain')">
             <app-icon name="format" [size]="14" />
             <span class="starter__text">
@@ -187,6 +213,18 @@
               <span class="starter__title">{{ 'ai.starter.slowTitle' | t }}</span>
               <span class="starter__hint">{{ 'ai.starter.slowHint' | t }}</span>
             </span>
+          </button>
+          @if (canPickTables()) {
+            <button type="button" class="starter" (click)="startJoinHelp()">
+              <app-icon name="table" [size]="14" />
+              <span class="starter__text">
+                <span class="starter__title">{{ 'ai.starter.joinTitle' | t }}</span>
+                <span class="starter__hint">{{ 'ai.starter.joinHint' | t }}</span>
+              </span>
+            </button>
+          }
+          <button type="button" class="empty__link" (click)="openComposer()">
+            {{ 'ai.join.composerLink' | t }}
           </button>
         </div>
       </div>
@@ -336,6 +374,30 @@
         (removed)="removeError()"
       />
     }
+    @if (selectionAttachment(); as fragment) {
+      <!--
+        Resumen corto de lo que saldrá, como el del error adjunto: el fragmento
+        entero se ve en el detalle y quitarlo es un clic.
+      -->
+      <details class="selection-attachment" open>
+        <summary>
+          {{ 'ai.selection.title' | t }}
+          <span class="selection-attachment__sends">{{
+            (contextAllowed() ? 'ai.selection.sends' : 'ai.selection.blocked')
+              | t
+                : {
+                    lines: selectionLines(),
+                    connection: fragment.source.connectionName,
+                    database: fragment.source.database,
+                  }
+          }}</span>
+        </summary>
+        <pre class="selection-attachment__code">{{ fragment.sql }}</pre>
+        <button type="button" class="btn btn--sm" (click)="removeSelection()">
+          {{ 'ai.selection.remove' | t }}
+        </button>
+      </details>
+    }
     @if (preparationError()) {
       <p class="failure" role="alert">{{ preparationError() }}</p>
     }
@@ -470,6 +532,7 @@
         @if (
           contextAllowed() &&
           !errorAttachment() &&
+          !selectionAttachment() &&
           !rowsRequest() &&
           !planAttachment() &&
           context().sql.trim().length > 0
@@ -517,6 +580,7 @@
             [disabled]="
               draft().trim().length === 0 ||
               (!!errorAttachment() && !contextAllowed()) ||
+              (!!selectionAttachment() && !contextAllowed()) ||
               rowsBlocked() ||
               planBlocked()
             "

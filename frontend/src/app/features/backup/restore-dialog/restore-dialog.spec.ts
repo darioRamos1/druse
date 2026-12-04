@@ -177,6 +177,36 @@ describe('RestoreDialog', () => {
   });
 
   /**
+   * En SQLite la «base» del manifiesto es la ruta del archivo: en pantalla va el
+   * nombre, con la ruta entera disponible en el `title`.
+   */
+  it('el nombre de la base abierta y la coma que le sigue no quedan separados por un espacio', async () => {
+    await inspect();
+
+    const texto = element.querySelector('.where')?.textContent ?? '';
+    expect(texto).toContain('la base abierta');
+    expect(texto).not.toContain(' ,');
+  });
+
+  it('de un respaldo de SQLite enseña el archivo y no la ruta, con sus tablas y filas', async () => {
+    const ruta = 'C:\\Users\\ana\\datos\\ventas.db';
+
+    gateway.inspection = {
+      ...limpio,
+      manifest: { ...limpio.manifest!, engine: 'Sqlite', database: ruta, tables: 2, rows: 41 },
+      sourceDatabase: ruta,
+    };
+
+    await inspect();
+
+    const origen = element.querySelectorAll('.facts dd')[1];
+
+    expect(origen.textContent?.trim()).toBe('ventas.db');
+    expect(origen.getAttribute('title')).toBe(ruta);
+    expect(element.querySelector('.facts')?.textContent).toContain('2 tablas · 41 filas');
+  });
+
+  /**
    * Lo que de verdad hay que ver antes de aceptar. Las filas van con las tablas
    * porque «tres tablas» no dice nada y «tres tablas con 40.000 filas» sí.
    */

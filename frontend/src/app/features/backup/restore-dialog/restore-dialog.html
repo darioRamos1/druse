@@ -190,7 +190,9 @@
             </div>
             <div>
               <dt>{{ 'restore.source' | t }}</dt>
-              <dd>{{ manifest.database ?? '—' }}</dd>
+              <dd [attr.title]="sourceTitle(manifest.database)">
+                {{ sourceLabel(manifest.database) }}
+              </dd>
             </div>
             <div>
               <dt>{{ 'restore.createdAt' | t }}</dt>
@@ -237,7 +239,8 @@
                 @if (part.tag === 'target') {
                   <strong>{{ part.text }}</strong>
                 } @else {
-                  {{ part.text }}
+                  <!-- Sin espacios alrededor del texto: la coma que sigue al nombre iría separada de él. -->
+                  <ng-container>{{ part.text }}</ng-container>
                 }
               }
             </span>

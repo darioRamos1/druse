@@ -236,6 +236,9 @@ export default class SqlEditor implements OnInit {
    */
   readonly openInBuilder = output<string>();
 
+  /** «Explicar selección con el asistente»; el shell toma el texto marcado. */
+  readonly explainSelection = output<void>();
+
   /**
    * La hoja de atajos.
    *
@@ -968,6 +971,17 @@ export default class SqlEditor implements OnInit {
       contextMenuGroupId: '1_druse',
       contextMenuOrder: 1,
       run: run(() => this.openInBuilder.emit(this.activeFragment().text)),
+    });
+
+    // Solo con texto marcado: sin selección no hay fragmento que explicar y la
+    // acción aparecería para no hacer nada.
+    editor.addAction({
+      id: 'druse.explain-selection',
+      label: this._i18n.t('editor.explainSelection'),
+      contextMenuGroupId: '1_druse',
+      contextMenuOrder: 2,
+      precondition: 'editorHasSelection',
+      run: run(() => this.explainSelection.emit()),
     });
 
     // Ejecutar: Ctrl/Cmd + Enter.

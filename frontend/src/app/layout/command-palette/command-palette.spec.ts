@@ -311,6 +311,29 @@ describe('CommandPalette', () => {
     expect(option('Ejecutar selección').textContent).toContain('Ctrl+Shift+Enter');
   });
 
+  it('explicar la selección solo está disponible con texto marcado', () => {
+    const explain = vi.fn();
+    fixture.componentInstance.explainSelection.subscribe(explain);
+    fixture.componentRef.setInput('hasSelection', false);
+    const input = search('Explicar la selección con el asistente');
+    expect(option('Explicar la selección con el asistente').getAttribute('aria-disabled')).toBe(
+      'true',
+    );
+    expect(option('Explicar la selección con el asistente').textContent).toContain(
+      'Marca un fragmento',
+    );
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(explain).not.toHaveBeenCalled();
+
+    fixture.componentRef.setInput('hasSelection', true);
+    fixture.detectChanges();
+    expect(option('Explicar la selección con el asistente').hasAttribute('aria-disabled')).toBe(
+      false,
+    );
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(explain).toHaveBeenCalledTimes(1);
+  });
+
   it('duplicar la pestaña se pide desde la paleta', () => {
     let pedido = 0;
     fixture.componentInstance.duplicateTab.subscribe(() => pedido++);

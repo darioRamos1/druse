@@ -501,6 +501,54 @@ describe('ReportWorkbench', () => {
     expect(cerrado).toBe(true);
   });
 
+  it('con un conjunto solo de texto, comparar categorías agrupa por lo que menos se repite y cuenta filas', async () => {
+    guardado = {
+      ...enero,
+      columns: [
+        { name: 'izquierda.usuario', dataType: 'varchar', clrType: 'String', ordinal: 0 },
+        { name: 'izquierda.rol', dataType: 'varchar', clrType: 'String', ordinal: 1 },
+      ],
+      rows: [
+        ['ana', 'admin'],
+        ['luis', 'lector'],
+        ['marta', 'lector'],
+        ['pepe', 'lector'],
+      ],
+    };
+    await crear();
+    botón('Nuevo reporte').click();
+    fixture.detectChanges();
+
+    [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+        '.goals button',
+      ),
+    ][0].click();
+    fixture.detectChanges();
+
+    const ajustes = (fixture.componentInstance as any).draft();
+    expect(ajustes.visual).toBe('Bar');
+    expect(ajustes.settings).toMatchObject({ category: 'izquierda.rol', aggregate: 'Count' });
+    expect(fixture.nativeElement.querySelectorAll('.chart__bar').length).toBe(2);
+  });
+
+  it('al cambiar de propósito no pisa la suma elegida si hay una cifra numérica', async () => {
+    await crear();
+    botón('Nuevo reporte').click();
+    fixture.detectChanges();
+
+    const workbench = fixture.componentInstance as any;
+    workbench.chooseAggregate('Average');
+    workbench.chooseGoal('figure');
+    workbench.chooseGoal('compare');
+    fixture.detectChanges();
+
+    expect(workbench.draft().settings).toMatchObject({
+      value: 'izquierda.venta',
+      aggregate: 'Average',
+    });
+  });
+
   it('para ver la evolución sugiere las fechas como categoría', async () => {
     guardado = {
       ...enero,

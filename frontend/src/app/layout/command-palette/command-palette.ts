@@ -129,6 +129,9 @@ export default class CommandPalette implements AfterViewInit {
   readonly openDiagram = output<void>();
   readonly openReports = output<void>();
 
+  /** Pedir al asistente que explique el texto marcado en el editor. */
+  readonly explainSelection = output<void>();
+
   /** Abrir, confirmar o deshacer la transacción.
    *
    * Desde aquí y sin atajo a propósito: confirmar o deshacer con un dedazo
@@ -228,6 +231,12 @@ export default class CommandPalette implements AfterViewInit {
         hint: 'palette.command.diagramHint',
       },
       {
+        id: 'explain-selection',
+        kind: 'command',
+        label: 'palette.command.explainSelection',
+        hint: 'palette.command.explainSelectionHint',
+      },
+      {
         id: 'reports',
         kind: 'command',
         label: 'palette.command.reports',
@@ -300,22 +309,21 @@ export default class CommandPalette implements AfterViewInit {
     }));
     const tables = this.nodes().filter((node) => node.kind === 'table' || node.kind === 'view');
     const repeatedNames = repeated(tables.map((node) => node.label));
-    const objects: PaletteItem[] = tables
-      .map((node) => ({
-        id: `object:${node.id}`,
-        kind: 'object',
-        label: node.label,
-        hint: this._i18n.t('palette.object.hint', {
-          connection:
-            this.connections().find((connection) => connection.id === node.connectionId)?.name ??
-            this._i18n.t('palette.object.connection'),
-          database: node.source.database ?? '',
-          name: `${node.source.schema ? `${node.source.schema}.` : ''}${node.source.name}`,
-          kind: node.kind,
-        }),
-        qualifier: repeatedNames.has(searchable(node.label)) ? this.objectPath(node) : undefined,
-        node,
-      }));
+    const objects: PaletteItem[] = tables.map((node) => ({
+      id: `object:${node.id}`,
+      kind: 'object',
+      label: node.label,
+      hint: this._i18n.t('palette.object.hint', {
+        connection:
+          this.connections().find((connection) => connection.id === node.connectionId)?.name ??
+          this._i18n.t('palette.object.connection'),
+        database: node.source.database ?? '',
+        name: `${node.source.schema ? `${node.source.schema}.` : ''}${node.source.name}`,
+        kind: node.kind,
+      }),
+      qualifier: repeatedNames.has(searchable(node.label)) ? this.objectPath(node) : undefined,
+      node,
+    }));
 
     // Delante de las conexiones y las tablas: se guardan para usarlos, y quien
     // los busca sabe cómo se llaman.
@@ -404,6 +412,8 @@ export default class CommandPalette implements AfterViewInit {
         return this.tabs().length > 1 ? null : t('palette.disabled.otherTab');
       case 'copy-qualified-name':
         return tab?.sourceTable ? null : tableRequired;
+      case 'explain-selection':
+        return this.hasSelection() ? null : t('palette.disabled.selection');
       case 'diagram':
         if (!tab?.sourceTable || !tab.connectionId) return tableRequired;
         return this.hasConnection() ? null : connectionRequired;
@@ -552,6 +562,11 @@ export default class CommandPalette implements AfterViewInit {
         case 'reports':
           this.closeWithoutRestoringFocus();
           this.openReports.emit();
+          return;
+        case 'explain-selection':
+          // El foco lo recibe el asistente, no el sitio desde el que se abrió la paleta.
+          this.closeWithoutRestoringFocus();
+          this.explainSelection.emit();
           return;
         case 'transaction-begin':
           this.transaction.emit('begin');

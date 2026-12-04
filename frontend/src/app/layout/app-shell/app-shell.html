@@ -146,6 +146,7 @@
         (newTab)="createTab()"
         (openPalette)="paletteOpen.set(true)"
         (openInBuilder)="openComposedAt($event)"
+        (explainSelection)="explainSelection()"
         (showShortcuts)="shortcutsOpen.set(true)"
         (formatFailed)="onFormatFailed($event)"
       />
@@ -311,6 +312,10 @@
       [context]="aiContext()"
       [requestedTable]="aiTableRequest()"
       [requestedError]="aiErrorRequest()"
+      [requestedSelection]="aiSelectionRequest()"
+      [selectionAvailable]="hasSelection()"
+      (explainSelection)="explainSelection()"
+      (composeRequested)="composeFromAssistant($event)"
       [requestedPlan]="aiPlanRequest()"
       (planReceived)="aiPlanRequest.set(null)"
       [requestedRows]="aiRowsRequest()"
@@ -529,6 +534,7 @@
       (copyQualifiedName)="copyQualifiedName()"
       (openDiagram)="openDiagramHere()"
       (openReports)="openReports()"
+      (explainSelection)="explainSelection()"
       (transaction)="runTransactionCommand($event)"
       (showShortcuts)="shortcutsOpen.set(true)"
     />

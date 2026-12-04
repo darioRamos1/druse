@@ -642,7 +642,7 @@ export class ReportWorkbench {
       id: crypto.randomUUID(),
       name: this._i18n.t('reports.report.defaultName', { number: this.reports().length + 1 }),
       visual,
-      settings: defaultSettings(visual, this.columns()),
+      settings: defaultSettings(visual, this.columns(), this.snapshot()?.rows),
     };
     this._startingDraft = draft;
     this.draft.set(draft);
@@ -660,14 +660,18 @@ export class ReportWorkbench {
         return draft;
       }
 
-      const base = defaultSettings(visual, this.columns());
+      const base = defaultSettings(visual, this.columns(), this.snapshot()?.rows);
+      // Una categoría elegida a mano se respeta mientras la columna siga existiendo.
+      const keptCategory = this.columns().some((column) => column.name === draft.settings.category)
+        ? draft.settings.category
+        : null;
 
       return {
         ...draft,
         visual,
         settings: {
           ...base,
-          category: base.category === null ? null : (draft.settings.category ?? base.category),
+          category: base.category === null ? null : (keptCategory ?? base.category),
           value:
             base.value === null && visual === 'Table' ? null : (draft.settings.value ?? base.value),
           aggregate: draft.settings.aggregate,
@@ -688,6 +692,13 @@ export class ReportWorkbench {
     }
 
     this.chooseVisual(visual);
+
+    // Sin una cifra numérica válida «Sumar» no dibuja nada: se cuentan filas.
+    // Con una cifra válida se respeta la agregación que ya hubiera elegido.
+    const value = this.draft()?.settings.value;
+    if (!value || !this.numericColumns().some((column) => column.name === value)) {
+      this.patch({ aggregate: 'Count' });
+    }
 
     if (goal !== 'trend') {
       return;

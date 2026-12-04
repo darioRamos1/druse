@@ -362,6 +362,60 @@
   }
 }
 
+// Enlace discreto bajo los caminos con IA: el mismo resultado sin proveedor.
+.empty__link {
+  align-self: center;
+  padding: 2px 4px;
+  border: 0;
+  background: transparent;
+  color: var(--dr-accent-bright);
+  font-family: inherit;
+  font-size: var(--dr-font-size-xs);
+  text-decoration: underline;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--dr-focus-ring);
+    outline-offset: 2px;
+  }
+}
+
+// Fragmento adjunto: resumen de lo que saldrá y el texto exacto debajo.
+.selection-attachment {
+  margin-bottom: 8px;
+  padding: 8px;
+  border: 1px solid var(--dr-border);
+  border-radius: 6px;
+  font-size: 11px;
+
+  summary {
+    cursor: pointer;
+    font-weight: 600;
+
+    &:focus-visible {
+      outline: 2px solid var(--dr-focus-ring);
+      outline-offset: 2px;
+    }
+  }
+
+  &__sends {
+    display: block;
+    margin-top: 3px;
+    color: var(--dr-text-secondary);
+    font-weight: 400;
+    overflow-wrap: anywhere;
+  }
+
+  &__code {
+    max-height: 140px;
+    margin: 6px 0;
+    overflow: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font: 11px/1.5 var(--dr-font-mono);
+  }
+}
+
 .starters {
   width: 100%;
   display: flex;

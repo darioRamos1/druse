@@ -17,6 +17,7 @@ import { I18nService } from '../../../core/i18n/i18n.service';
 import { formatDate, formatNumber } from '../../../core/i18n/locale-format';
 import { TranslatePipe } from '../../../core/i18n/translate.pipe';
 import { ExplorerNode } from '../../../shared/models/workspace';
+import { fileNameOf, looksLikePath } from '../../../shared/util/file-name';
 import { FolderPicker } from '../../../shared/ui/folder-picker/folder-picker';
 import { Icon } from '../../../shared/ui/icon/icon';
 import { OperationProgress } from '../../../shared/ui/operation-progress/operation-progress';
@@ -37,6 +38,22 @@ import { ActivityRequestService } from '../../../core/jobs/activity-request.serv
  * instrucción, la enseña entera, y ofrece reanudar desde ahí. Es la única forma
  * de que «se paró a mitad» sea una situación de la que se pueda salir.
  */
+/**
+ * El nombre que se propone para una base nueva a partir de la de origen.
+ *
+ * Si el origen es un archivo de SQLite, su ruta no sirve de nombre de base en
+ * otro servidor: se propone el nombre del archivo sin la extensión.
+ */
+function proposedName(source: string): string {
+  if (!looksLikePath(source)) {
+    return source;
+  }
+
+  const file = fileNameOf(source);
+
+  return file.replace(/\.(sqlite3?|db3?|s3db)$/i, '') || file;
+}
+
 @Component({
   selector: 'app-restore-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -114,6 +131,21 @@ export class RestoreDialog {
     });
   }
 
+  /**
+   * La base de origen tal y como se enseña.
+   *
+   * Un respaldo de SQLite trae la ruta del archivo como «base»; en pantalla vale
+   * su nombre (la ruta entera va en el `title`, ver `sourceTitle`).
+   */
+  protected sourceLabel(database: string | null | undefined): string {
+    return database ? (looksLikePath(database) ? fileNameOf(database) : database) : '—';
+  }
+
+  /** La ruta completa cuando se acortó, para quien la quiera ver; si no, nada. */
+  protected sourceTitle(database: string | null | undefined): string | null {
+    return database && looksLikePath(database) ? database : null;
+  }
+
   /** Cuándo se hizo el respaldo, en el idioma elegido. */
   protected made(value: string): string {
     return formatDate(value, { dateStyle: 'medium', timeStyle: 'short' });
@@ -172,7 +204,7 @@ export class RestoreDialog {
 
       untracked(() => {
         if (source && this.newDatabase().trim().length === 0) {
-          this.newDatabase.set(source);
+          this.newDatabase.set(proposedName(source));
         }
       });
     });
@@ -242,7 +274,7 @@ export class RestoreDialog {
 
     return this._i18n.t('restore.recapSource', {
       file: this.path().trim(),
-      database: found?.manifest?.database ?? found?.sourceDatabase ?? '—',
+      database: this.sourceLabel(found?.manifest?.database ?? found?.sourceDatabase),
       count: found?.tables.length ?? 0,
     });
   });

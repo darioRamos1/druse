@@ -1007,6 +1007,32 @@ describe('AppShell', () => {
     expect(document.activeElement).toBe(toggle);
   });
 
+  it('Escape con el foco en el botón Asistente cierra el panel abierto y deja el foco en el botón', async () => {
+    const toggle = element.querySelector<HTMLButtonElement>('app-top-bar .assistant')!;
+    const panel = () => element.querySelector<HTMLElement>('app-ai-panel')!;
+    toggle.click();
+    await fixture.whenStable();
+    expect(panel().hidden).toBe(false);
+    toggle.focus();
+    toggle.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+    );
+    await fixture.whenStable();
+    expect(panel().hidden).toBe(true);
+    expect(document.activeElement).toBe(toggle);
+  });
+
+  it('con el asistente cerrado, Escape en su botón no lo abre ni lo cierra', async () => {
+    const toggle = element.querySelector<HTMLButtonElement>('app-top-bar .assistant')!;
+    toggle.focus();
+    toggle.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+    );
+    await fixture.whenStable();
+    const panel = element.querySelector<HTMLElement>('app-ai-panel');
+    expect(!panel || panel.hidden).toBe(true);
+  });
+
   it('pliega el explorador sin perder el filtro ni el ancho elegido y el atajo lo recupera', async () => {
     const toggle = element.querySelector<HTMLButtonElement>('.explorer-toggle')!;
     const sidebar = element.querySelector<HTMLElement>('.sidebar')!;

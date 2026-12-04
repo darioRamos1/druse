@@ -25,6 +25,7 @@ import {
   AiChatPreview,
   AiErrorAttachment,
   AiExecutionError,
+  AiSelectionAttachment,
 } from '../../../shared/models/ai';
 import { AiNotesStore, eligibleNotes } from '../../../core/ai/ai-notes-store';
 import { AiNotes } from '../ai-notes/ai-notes';
@@ -115,6 +116,25 @@ export class AiPanel {
   readonly requestedTable = input<DatabaseObject | null>(null);
   readonly requestedError = input<AiErrorAttachment | null>(null);
   protected readonly errorAttachment = signal<AiErrorAttachment | null>(null);
+  /**
+   * «Explicar selección»: cada clic del shell trae un objeto nuevo, así que
+   * volver a pedir el mismo fragmento también reactiva el adjunto.
+   */
+  readonly requestedSelection = input<AiSelectionAttachment | null>(null);
+  protected readonly selectionAttachment = signal<AiSelectionAttachment | null>(null);
+  /** Líneas del fragmento, contadas sin las vacías del final. */
+  protected readonly selectionLines = computed(
+    () => this.selectionAttachment()?.sql.trimEnd().split('\n').length ?? 0,
+  );
+  /**
+   * «Prefiero hacerlo en el compositor visual»: lleva las tablas ya elegidas
+   * (puede no haber ninguna) a la herramienta que une sin IA.
+   */
+  readonly composeRequested = output<readonly DatabaseObject[]>();
+  /** El editor tiene texto marcado: el inicio guiado ofrece explicarlo. */
+  readonly selectionAvailable = input(false);
+  /** Pide al shell que adjunte lo marcado; el texto vive en el editor, no aquí. */
+  readonly explainSelection = output<void>();
   readonly requestedPlan = input<AiPlanAttachment | null>(null);
   readonly planReceived = output<void>();
   protected readonly planAttachment = signal<AiPlanAttachment | null>(null);
@@ -166,6 +186,27 @@ export class AiPanel {
   protected suggest(key: string): void {
     this.draft.set(this._i18n.t(key));
   }
+
+  /**
+   * «Ayudarme a unir tablas»: deja la pregunta empezada, sin enviarla, y abre el
+   * selector para que se elijan las tablas. Se envía la estructura porque sin
+   * columnas ni claves el modelo solo podría adivinar las condiciones del JOIN.
+   * Si ya hay tablas elegidas en esta conversación se respetan.
+   */
+  protected startJoinHelp(): void {
+    this.draft.set(this._i18n.t('ai.join.question'));
+    this.includeSchema.set(true);
+    if (this.catalog.selected().length === 0) this.openContextPicker(true);
+  }
+
+  protected openComposer(): void {
+    this.composeRequested.emit(this.catalog.selected().map((item) => item.table));
+  }
+
+  /** Para mostrar el chip de unir tablas solo donde el selector puede cargarse. */
+  protected readonly canPickTables = computed(
+    () => this.contextAllowed() && !!this.context().sessionId,
+  );
 
   /** Lo que se le puede contar al modelo sobre la base abierta. */
   readonly context = input<AiContext>({ sql: '', schema: '', tables: [], database: '' });
@@ -254,6 +295,7 @@ export class AiPanel {
           )
             return;
           this.planAttachment.set(null);
+          this.selectionAttachment.set(null);
           this.errorAttachment.set({
             source: { ...attachment.source },
             error: { ...attachment.error },
@@ -265,13 +307,33 @@ export class AiPanel {
           this.notesOpen.set(false);
           this.review.set(null);
           this.preparation++;
-          if (
-            !this.draft().trim() ||
-            [this._i18n.t('ai.rows.question'), this._i18n.t('ai.plan.question')].includes(
-              this.draft(),
-            )
-          )
+          if (this.canReplaceDraft('ai.executionError.question'))
             this.draft.set(this._i18n.t('ai.executionError.question'));
+        });
+    });
+    effect(() => {
+      const attachment = this.requestedSelection();
+      if (attachment)
+        untracked(() => {
+          this.activateContext(this.context());
+          const source = this.context().source;
+          if (
+            attachment.source.connectionId !== source?.connectionId ||
+            attachment.source.database !== source.database
+          )
+            return;
+          // Un adjunto a la vez: el fragmento sustituye a cualquier otro.
+          this.planAttachment.set(null);
+          this.errorAttachment.set(null);
+          this.rowsRequest.set(null);
+          this.rowsAttachment.set(null);
+          this.rowsSelection.set(null);
+          this.selectionAttachment.set({ source: { ...attachment.source }, sql: attachment.sql });
+          this.notesOpen.set(false);
+          this.review.set(null);
+          this.preparation++;
+          if (this.canReplaceDraft('ai.selection.question'))
+            this.draft.set(this._i18n.t('ai.selection.question'));
         });
     });
     effect(() => {
@@ -288,6 +350,7 @@ export class AiPanel {
           )
             return;
           this.planAttachment.set(null);
+          this.selectionAttachment.set(null);
           this.rowsRequest.set({ ...request, source: { ...request.source } });
           this.rowsSelection.set(null);
           this.rowsAttachment.set(null);
@@ -296,12 +359,7 @@ export class AiPanel {
           this.notesOpen.set(false);
           this.review.set(null);
           this.preparation++;
-          if (
-            !this.draft().trim() ||
-            [this._i18n.t('ai.executionError.question'), this._i18n.t('ai.plan.question')].includes(
-              this.draft(),
-            )
-          )
+          if (this.canReplaceDraft('ai.rows.question'))
             this.draft.set(this._i18n.t('ai.rows.question'));
         });
     });
@@ -322,6 +380,7 @@ export class AiPanel {
             plan: { ...attachment.plan },
           });
           this.errorAttachment.set(null);
+          this.selectionAttachment.set(null);
           this.rowsRequest.set(null);
           this.rowsAttachment.set(null);
           this.rowsSelection.set(null);
@@ -329,12 +388,7 @@ export class AiPanel {
           this.notesOpen.set(false);
           this.review.set(null);
           this.preparation++;
-          if (
-            !this.draft().trim() ||
-            [this._i18n.t('ai.rows.question'), this._i18n.t('ai.executionError.question')].includes(
-              this.draft(),
-            )
-          )
+          if (this.canReplaceDraft('ai.plan.question'))
             this.draft.set(this._i18n.t('ai.plan.question'));
         });
     });
@@ -349,6 +403,23 @@ export class AiPanel {
       this.preparation++;
       this.catalog.pause();
     });
+  }
+
+  /**
+   * ¿Se puede poner la pregunta sugerida de este adjunto? Solo si el borrador
+   * está vacío o es la sugerida por otro adjunto: lo que la persona escribió no se pisa.
+   */
+  private canReplaceDraft(ownKey: string): boolean {
+    const draft = this.draft();
+    if (!draft.trim()) return true;
+    return [
+      'ai.executionError.question',
+      'ai.rows.question',
+      'ai.plan.question',
+      'ai.selection.question',
+    ]
+      .filter((key) => key !== ownKey)
+      .some((key) => this._i18n.t(key) === draft);
   }
 
   private activateContext(context: AiContext): void {
@@ -375,6 +446,15 @@ export class AiPanel {
       this.rowsAttachment.set(null);
       this.rowsSelection.set(null);
       this.preparationError.set(this._i18n.t('ai.rows.sourceChanged'));
+    }
+    const fragment = this.selectionAttachment();
+    if (
+      fragment &&
+      (fragment.source.connectionId !== source.connectionId ||
+        fragment.source.database !== source.database)
+    ) {
+      this.selectionAttachment.set(null);
+      this.preparationError.set(this._i18n.t('ai.selection.sourceChanged'));
     }
     const attached = this.errorAttachment();
     if (
@@ -467,9 +547,11 @@ export class AiPanel {
       return this._i18n.t('ai.promise.local');
     }
 
-    return this._i18n.t(
-      provider.disclosure === 'nothing' ? 'ai.promise.nothing' : 'ai.promise.schema',
-    );
+    if (provider.disclosure === 'nothing') return this._i18n.t('ai.promise.nothing');
+
+    // Con un fragmento adjunto no sale el SQL abierto: el texto general no puede
+    // seguir prometiendo lo contrario de lo que dice la tarjeta del fragmento.
+    return this._i18n.t(this.selectionAttachment() ? 'ai.promise.selection' : 'ai.promise.schema');
   });
 
   protected async send(): Promise<void> {
@@ -481,7 +563,8 @@ export class AiPanel {
       this.preparing() ||
       this.rowsBlocked() ||
       this.planBlocked() ||
-      (this.errorAttachment() && !this.contextAllowed())
+      (this.errorAttachment() && !this.contextAllowed()) ||
+      (this.selectionAttachment() && !this.contextAllowed())
     )
       return;
     const context = this.context();
@@ -489,6 +572,7 @@ export class AiPanel {
     if (!provider) return;
     const includeSchema = this.includeSchema();
     const includeSql = this.includeSql();
+    const fragment = this.selectionAttachment();
     const attachment = this.errorAttachment();
     const rows = this.rowsAttachment();
     const plan = this.planAttachment();
@@ -530,12 +614,18 @@ export class AiPanel {
               source: plan?.source ??
                 this.rowsRequest()?.source ??
                 attachment?.source ??
+                fragment?.source ??
                 context.source ?? {
                   connectionId: '',
                   connectionName: '',
                   database: context.database,
                 },
-              sql: includeSql ? context.sql.trim() || undefined : undefined,
+              // Con un fragmento adjunto viaja solo él: la pestaña entera queda fuera.
+              sql: fragment
+                ? fragment.sql.trim() || undefined
+                : includeSql
+                  ? context.sql.trim() || undefined
+                  : undefined,
               executionError: attachment ? { ...attachment.error } : undefined,
               rows: rows ?? undefined,
               executionPlan: plan ? { ...plan.plan } : undefined,
@@ -581,11 +671,18 @@ export class AiPanel {
       this.planAttachment.set(null);
       // El adjunto pertenece a esta pregunta; el siguiente turno decide de nuevo qué añadir.
       this.errorAttachment.set(null);
+      this.selectionAttachment.set(null);
       this.rowsRequest.set(null);
       this.rowsAttachment.set(null);
       this.rowsSelection.set(null);
       this.review.set(null);
     }
+  }
+
+  protected removeSelection(): void {
+    this.selectionAttachment.set(null);
+    this.review.set(null);
+    this.preparation++;
   }
 
   protected backToEditing(): void {
