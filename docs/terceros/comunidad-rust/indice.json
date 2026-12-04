@@ -4,8 +4,8 @@
   "features": [
     "custom-protocol"
   ],
-  "cargoLockSha256": "7286cc50861a9334b63b9d5a64e392af4b78c0ec4a9132116a4762ba997506bb",
-  "cargoTomlSha256": "23ba993523cbb46ce1e87ff5e220ec26e0fa283f42f7812badbead7d870865dc",
+  "cargoLockSha256": "ab9adaac42d8041aaddbe2b04204f156e9231e72f9ebee643d3cb0ffe5a5c3e8",
+  "cargoTomlSha256": "01df0685f18f2a70be3c814d9df6edb70bcac3342036dca3267345b0a3620fa6",
   "alcance": "Avisos recopilados del grafo normal Windows. No cierra revisión de fuente correspondiente, código generado, compatibilidad o elegibilidad SignPath.",
   "macrosSeparadas": 22,
   "paquetes": [

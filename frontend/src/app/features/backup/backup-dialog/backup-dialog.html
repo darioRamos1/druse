@@ -105,9 +105,15 @@
           {{ 'backup.copyReport' | t }}
         </button>
         <span class="spacer"></span>
+        <button type="button" class="ghost" (click)="showInActivity()">
+          {{ 'activity.showJob' | t }}
+        </button>
         <button type="button" class="primary" (click)="dismiss()">{{ 'common.close' | t }}</button>
       } @else {
         <span class="spacer"></span>
+        <button type="button" class="ghost" (click)="showInActivity()">
+          {{ 'activity.showJob' | t }}
+        </button>
         <button type="button" class="ghost" (click)="close()">
           {{ 'backup.background' | t }}
         </button>

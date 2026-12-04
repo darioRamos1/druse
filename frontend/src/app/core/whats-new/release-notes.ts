@@ -18,6 +18,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    version: '1.31.11',
+    date: '2026-12-03',
+    items: [
+      'whatsNew.v1_31_11.dataMoments',
+      'whatsNew.v1_31_11.exportDataDate',
+      'whatsNew.v1_31_11.activityLink',
+    ],
+  },
+  {
     version: '1.31.10',
     date: '2026-12-03',
     items: [

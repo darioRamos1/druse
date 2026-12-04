@@ -33,6 +33,7 @@ import { FolderPicker } from '../../../shared/ui/folder-picker/folder-picker';
 import { OperationProgress } from '../../../shared/ui/operation-progress/operation-progress';
 import { DialogFocus } from '../../../shared/a11y/dialog-focus';
 import { DialogBackdrop } from '../../../shared/a11y/dialog-backdrop';
+import { ActivityRequestService } from '../../../core/jobs/activity-request.service';
 
 /** Hasta dónde se baja buscando tablas. Con margen sobre el árbol más hondo. */
 const MAX_DEPTH = 6;
@@ -437,6 +438,14 @@ export class BackupDialog {
    * El trabajo sigue en el proceso local y el indicador de la barra de estado lo
    * cuenta: un respaldo de media hora no puede secuestrar la aplicación.
    */
+  private readonly _activity = inject(ActivityRequestService);
+
+  /** Cierra el asistente y abre Actividad con este trabajo marcado; no lo para. */
+  protected showInActivity(): void {
+    this._activity.open(this.store.progress()?.id ?? null);
+    this.close();
+  }
+
   protected close(): void {
     this.closed.emit();
   }

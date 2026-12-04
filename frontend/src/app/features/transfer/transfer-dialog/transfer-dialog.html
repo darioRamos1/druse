@@ -505,6 +505,11 @@
 
     <span class="spacer"></span>
 
+    @if (step() === 'running' && progress()) {
+      <button type="button" class="btn" (click)="showInActivity()">
+        {{ 'activity.showJob' | t }}
+      </button>
+    }
     @if (step() === 'running' && finished()) {
       <button type="button" class="btn" (click)="dismiss()">{{ 'common.close' | t }}</button>
     } @else if (step() === 'running') {

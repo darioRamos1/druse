@@ -36,6 +36,9 @@
         />
 
         <p class="hint">{{ 'restore.keepsGoing' | t }}</p>
+        <button type="button" class="ghost" (click)="showInActivity()">
+          {{ 'activity.showJob' | t }}
+        </button>
       } @else {
         <div class="result" [class]="'result--' + progress.outcome.toLowerCase()">
           <h3 class="result__title">{{ outcomeLabel(progress.outcome) | t }}</h3>
@@ -90,6 +93,9 @@
 
           <span class="spacer"></span>
 
+          <button type="button" class="ghost" (click)="showInActivity()">
+            {{ 'activity.showJob' | t }}
+          </button>
           <button type="button" class="ghost" (click)="another()">
             {{ 'restore.another' | t }}
           </button>

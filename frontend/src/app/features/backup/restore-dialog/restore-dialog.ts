@@ -22,6 +22,7 @@ import { Icon } from '../../../shared/ui/icon/icon';
 import { OperationProgress } from '../../../shared/ui/operation-progress/operation-progress';
 import { DialogFocus } from '../../../shared/a11y/dialog-focus';
 import { DialogBackdrop } from '../../../shared/a11y/dialog-backdrop';
+import { ActivityRequestService } from '../../../core/jobs/activity-request.service';
 
 /**
  * Aplica un respaldo sobre la base abierta.
@@ -256,6 +257,14 @@ export class RestoreDialog {
    *
    * El trabajo sigue en el proceso local, igual que en el respaldo.
    */
+  private readonly _activity = inject(ActivityRequestService);
+
+  /** Cierra el asistente y abre Actividad con este trabajo marcado; no lo para. */
+  protected showInActivity(): void {
+    this._activity.open(this.store.progress()?.id ?? null);
+    this.close();
+  }
+
   protected close(): void {
     this.closed.emit();
   }

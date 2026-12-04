@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
   computed,
   effect,
   inject,
@@ -111,6 +112,7 @@ export class ReportWorkbench {
   readonly configure = output<void>();
   /** Pide cerrar el inspector para ver el resultado; en estrecho lo tapa. */
   readonly closeInspector = output<void>();
+  private readonly _host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   protected readonly visuals = VISUALS;
   protected readonly goals = REPORT_GOALS;
@@ -173,6 +175,14 @@ export class ReportWorkbench {
 
   /** La próxima mirada por si llegó una actualización programada con esto abierto. */
   private _watch: ReturnType<typeof setTimeout> | null = null;
+
+  /**
+   * La zona en que se leen las horas: la de la programación si la hay, que es
+   * la que manda en «Próxima actualización», o la del equipo.
+   */
+  protected readonly timeZone = computed(
+    () => this.schedule()?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
+  );
 
   /** El último intento falló después del último resultado bueno. */
   protected readonly failedAfterData = computed(() => {
@@ -387,6 +397,14 @@ export class ReportWorkbench {
   }
 
   /** Cómo se cuenta un intento fallido: programado o a mano, con o sin datos anteriores. */
+  /** Lleva al aviso del fallo, que explica la causa fuente por fuente. */
+  protected showFailure(): void {
+    const banner = this._host.nativeElement.querySelector<HTMLElement>('#report-failure');
+
+    banner?.scrollIntoView({ block: 'nearest' });
+    banner?.focus({ preventScroll: true });
+  }
+
   protected failureKey(run: ReportRun): string {
     const prefix =
       run.origin === 'Scheduled' ? 'reports.data.scheduledFailed' : 'reports.data.failed';

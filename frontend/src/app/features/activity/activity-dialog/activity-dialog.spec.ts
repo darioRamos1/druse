@@ -5,6 +5,7 @@ import {
   ApplicationGateway,
   JobSummary,
 } from '../../../core/application-gateway/application-gateway';
+import { ActivityRequestService } from '../../../core/jobs/activity-request.service';
 import { RunningJobsService } from '../../../core/jobs/running-jobs.service';
 import { ActivityDialog } from './activity-dialog';
 
@@ -46,6 +47,21 @@ describe('ActivityDialog', () => {
       button.textContent?.includes(text),
     )!;
   }
+
+  it('abierta desde un asistente, marca su trabajo y lo lleva a la vista', () => {
+    // jsdom no desplaza: basta con saber que se pidió.
+    const desplazar = vi.fn();
+    Element.prototype.scrollIntoView = desplazar;
+    TestBed.inject(ActivityRequestService).open('backup-1');
+    fixture.detectChanges();
+
+    const marcado = element.querySelector<HTMLElement>('.job--focused');
+
+    expect(marcado?.getAttribute('aria-current')).toBe('true');
+    expect(marcado?.textContent).toContain('Este trabajo');
+    expect(desplazar).toHaveBeenCalledOnce();
+    delete (Element.prototype as Partial<Element>).scrollIntoView;
+  });
 
   it('consultar y cerrar conserva el aviso y explica qué se desconoce', () => {
     const closed = vi.fn();

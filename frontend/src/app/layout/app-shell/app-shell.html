@@ -489,7 +489,7 @@
 
 @defer (when activityOpen()) {
   @if (activityOpen()) {
-    <app-activity-dialog (closed)="activityOpen.set(false)" />
+    <app-activity-dialog (closed)="closeActivity()" />
   }
 }
 

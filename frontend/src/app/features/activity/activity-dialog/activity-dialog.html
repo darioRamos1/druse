@@ -37,9 +37,20 @@
       </p>
     }
     @for (job of jobs(); track job.id) {
-      <article class="job" [class.job--attention]="needsAttention(job)">
+      <article
+        class="job"
+        [class.job--attention]="needsAttention(job)"
+        [class.job--focused]="focusJob() === job.id"
+        [attr.aria-current]="focusJob() === job.id ? 'true' : null"
+        [attr.data-job]="job.id"
+      >
         <div class="job__head">
-          <h3>{{ name(job) }}</h3>
+          <h3>
+            {{ name(job) }}
+            @if (focusJob() === job.id) {
+              <span class="job__mark">{{ 'activity.thisJob' | t }}</span>
+            }
+          </h3>
           <span
             class="state"
             [class.state--attention]="needsAttention(job)"

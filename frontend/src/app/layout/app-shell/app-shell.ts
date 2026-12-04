@@ -15,6 +15,7 @@ import {
 } from '@angular/core';
 
 import { ExportFormat, SavedSnippet } from '../../core/application-gateway/application-gateway';
+import { ActivityRequestService } from '../../core/jobs/activity-request.service';
 import { RunningJobsService } from '../../core/jobs/running-jobs.service';
 import { shortcutFor } from '../../core/shortcuts/shortcuts';
 import { SnippetStore } from '../../core/snippets/snippet.store';
@@ -178,6 +179,7 @@ export class AppShell {
   protected readonly settingsOpen = signal(false);
   protected readonly settingsSection = signal<SettingsSection>('appearance');
   protected readonly activityOpen = signal(false);
+  private readonly _activityRequests = inject(ActivityRequestService);
 
   // --- Asistente -------------------------------------------------------------
   private readonly _ai = inject(AiStore);
@@ -1333,12 +1335,24 @@ export class AppShell {
     }
   }
 
+  protected closeActivity(): void {
+    this.activityOpen.set(false);
+    this._activityRequests.clear();
+  }
+
   constructor() {
     afterNextRender(() => {
       this.observePanelSpace();
       this.observeSidePanelSpace();
     });
     void this.startup();
+
+    // Un asistente pide ver su trabajo en Actividad: se abre con él marcado.
+    effect(() => {
+      if (this._activityRequests.requests() > 0) {
+        untracked(() => this.activityOpen.set(true));
+      }
+    });
 
     let tabId = this._store.activeTab()?.id;
     effect(() => {

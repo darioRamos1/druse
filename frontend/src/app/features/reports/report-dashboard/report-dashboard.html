@@ -98,6 +98,18 @@
                     : ('reports.export.summaryPage' | t: { name: page().name })
                 }}
               </p>
+              <!-- De cuándo son los datos, y cómo traer otros antes de exportar. -->
+              @if (dataSpan(); as span) {
+                <p>
+                  <strong>{{
+                    span.oldest === span.newest
+                      ? ('reports.data.from' | t: { date: when(span.oldest) })
+                      : ('reports.export.dataSpan'
+                        | t: { oldest: when(span.oldest), newest: when(span.newest) })
+                  }}</strong>
+                </p>
+                <p>{{ 'reports.export.refreshFirst' | t }}</p>
+              }
               @if (exportFilters().length > 0) {
                 <p>{{ 'reports.export.withFilters' | t }}</p>
                 <ul>

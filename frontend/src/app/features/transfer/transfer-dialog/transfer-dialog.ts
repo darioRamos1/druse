@@ -28,6 +28,7 @@ import { OperationProgress } from '../../../shared/ui/operation-progress/operati
 import { DialogFocus } from '../../../shared/a11y/dialog-focus';
 import { DialogBackdrop } from '../../../shared/a11y/dialog-backdrop';
 import { Icon } from '../../../shared/ui/icon/icon';
+import { ActivityRequestService } from '../../../core/jobs/activity-request.service';
 
 /** En qué pantalla del asistente estamos. */
 type Step = 'target' | 'types' | 'columns' | 'running';
@@ -551,6 +552,14 @@ export class TransferDialog {
 
   protected async cancel(): Promise<void> {
     await this._transfers.cancel();
+  }
+
+  private readonly _activity = inject(ActivityRequestService);
+
+  /** Cierra el asistente y abre Actividad con este trabajo marcado; no lo para. */
+  protected showInActivity(): void {
+    this._activity.open(this.progress()?.id ?? null);
+    this.close();
   }
 
   protected close(): void {

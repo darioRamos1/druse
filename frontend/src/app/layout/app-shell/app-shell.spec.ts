@@ -21,6 +21,7 @@ import { ConnectionsSidebar } from '../../features/connections/connections-sideb
 import { ConnectionDialog } from '../../features/connections/connection-dialog/connection-dialog';
 import { EditorToolbar } from '../../features/query-editor/editor-toolbar/editor-toolbar';
 import { ResultsPanel } from '../../features/query-results/results-panel/results-panel';
+import { ActivityRequestService } from '../../core/jobs/activity-request.service';
 
 /** Gateway que no habla con nadie: el shell debe montarse sin API detrás. */
 function silentGateway(): Partial<ApplicationGateway> {
@@ -773,6 +774,24 @@ describe('AppShell', () => {
     dialog!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     fixture.detectChanges();
     expect(element.querySelector('app-activity-dialog')).toBeNull();
+  });
+
+  it('un asistente abre Actividad con su trabajo, y al cerrarla se olvida', async () => {
+    const peticiones = TestBed.inject(ActivityRequestService);
+
+    peticiones.open('job-7');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(element.querySelector('app-activity-dialog')).not.toBeNull();
+
+    element
+      .querySelector<HTMLElement>('app-activity-dialog .dialog')!
+      .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    fixture.detectChanges();
+
+    expect(element.querySelector('app-activity-dialog')).toBeNull();
+    expect(peticiones.job()).toBeNull();
   });
 
   it('duplicar la pestaña deja el mismo SQL en otra nueva', async () => {

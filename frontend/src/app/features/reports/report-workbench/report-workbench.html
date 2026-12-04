@@ -1,31 +1,71 @@
 <main class="stage">
   <!-- De cuándo son los datos y cómo fue el último intento: siempre a la vista. -->
   <div class="freshness">
+    <!-- Los tres momentos que importan, juntos: de cuándo es lo que se ve, qué
+         pasó la última vez que se intentó y cuándo toca la siguiente. -->
     <div class="freshness__text" role="status" aria-live="polite">
-      @if (loading()) {
-        <span>{{ 'reports.loading' | t }}</span>
-      } @else if (snapshot(); as data) {
-        <strong>{{ 'reports.data.from' | t: { date: when(data.completedAtUtc) } }}</strong>
-        <span class="freshness__meta">
-          {{ 'reports.stats.rows' | t: { count: data.rows.length } }}
-          @if (dataset().sources.length > 1) {
-            ·
-            {{
-              'reports.data.window'
-                | t: { start: when(data.startedAtUtc), end: when(data.completedAtUtc) }
-            }}
-          }
-        </span>
-      } @else {
-        <strong>{{ 'reports.data.none' | t }}</strong>
-      }
-      @if (!loading() && scheduleStatus(); as status) {
-        <span class="freshness__schedule">
-          <app-icon name="clock" [size]="11" />
-          <!-- i18n-keys: reports.schedule.status.* -->
-          {{ status.key | t: { date: status.date ? when(status.date) : '' } }}
-        </span>
-      }
+      <dl class="facts">
+        <div class="fact">
+          <dt>{{ 'reports.data.lastValid' | t }}</dt>
+          <dd>
+            @if (loading()) {
+              {{ 'reports.loading' | t }}
+            } @else if (snapshot(); as data) {
+              <strong>{{ 'reports.data.from' | t: { date: when(data.completedAtUtc) } }}</strong>
+              <span class="freshness__meta">
+                {{ 'reports.stats.rows' | t: { count: data.rows.length } }}
+                @if (dataset().sources.length > 1) {
+                  ·
+                  {{
+                    'reports.data.window'
+                      | t: { start: when(data.startedAtUtc), end: when(data.completedAtUtc) }
+                  }}
+                }
+              </span>
+            } @else {
+              <strong>{{ 'reports.data.none' | t }}</strong>
+            }
+          </dd>
+        </div>
+        @if (!loading() && lastRun(); as run) {
+          <div class="fact" [class.fact--failed]="failedAfterData()">
+            <dt>{{ 'reports.data.lastAttempt' | t }}</dt>
+            <dd>
+              <!-- i18n-keys: reports.history.status.*, reports.history.origin.* -->
+              {{ when(run.startedAtUtc) }} ·
+              <strong>{{ 'reports.history.status.' + run.status | t }}</strong>
+              · {{ 'reports.history.origin.' + run.origin | t }}
+              @if (failedAfterData()) {
+                <button type="button" class="link" (click)="showFailure()">
+                  {{ 'reports.data.showCause' | t }}
+                </button>
+              }
+            </dd>
+          </div>
+        }
+        @if (!loading()) {
+          <div class="fact">
+            <dt>{{ 'reports.data.schedule' | t }}</dt>
+            <dd>
+              @if (scheduleStatus(); as status) {
+                <span class="freshness__schedule">
+                  <app-icon name="clock" [size]="11" />
+                  <!-- i18n-keys: reports.schedule.status.* -->
+                  {{ status.key | t: { date: status.date ? when(status.date) : '' } }}
+                </span>
+              } @else {
+                {{ 'reports.data.notScheduled' | t }}
+              }
+            </dd>
+          </div>
+        }
+      </dl>
+      <p class="freshness__zone">
+        {{ 'reports.data.timeZone' | t: { zone: timeZone() } }}
+        @if (schedule()) {
+          {{ 'reports.data.onlyWhileOpen' | t }}
+        }
+      </p>
     </div>
     <div class="freshness__actions">
       <button
@@ -92,7 +132,7 @@
       </p>
     }
     @if (failedAfterData() && lastRun(); as run) {
-      <div class="banner banner--danger" role="alert">
+      <div class="banner banner--danger" role="alert" id="report-failure" tabindex="-1">
         <p>
           <!-- i18n-keys: reports.data.failed*, reports.data.scheduledFailed* -->
           {{ failureKey(run) | t: { date: when(run.startedAtUtc) } }}

@@ -88,6 +88,12 @@ describe('ReportWorkbench', () => {
     ) as HTMLButtonElement;
   }
 
+  function todosLosHechos(): string[] {
+    return [...(fixture.nativeElement as HTMLElement).querySelectorAll('.fact')].map(
+      (hecho) => hecho.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+    );
+  }
+
   async function crear(): Promise<void> {
     fixture = TestBed.createComponent(ReportWorkbench);
     fixture.componentRef.setInput('dataset', dataset);
@@ -210,6 +216,24 @@ describe('ReportWorkbench', () => {
       'Metas: La conexión de esta fuente ya no existe',
     );
     expect(el('.freshness').textContent).toContain('Datos del');
+
+    // Los tres momentos juntos: el dato bueno sigue, el intento dice que falló.
+    const hechos = todosLosHechos();
+
+    expect(hechos[0]).toMatch(/^Último dato válido.*Datos del/);
+    expect(hechos[1]).toMatch(/^Último intento.*Falló · A mano.*Ver por qué/);
+    expect(hechos[2]).toMatch(/^Programación.*Sin programar/);
+    expect(el('.freshness__zone').textContent).toContain('Horas de');
+
+    const aviso = el('#report-failure');
+    const enfocar = vi.spyOn(aviso, 'focus');
+
+    // jsdom no desplaza: basta con saber que se pidió.
+    aviso.scrollIntoView = vi.fn();
+
+    botón('Ver por qué').click();
+
+    expect(enfocar).toHaveBeenCalled();
   });
 
   it('programa la actualización semanal y enseña la próxima', async () => {
