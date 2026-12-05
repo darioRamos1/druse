@@ -53,13 +53,20 @@ jobs:
       # Los paquetes NuGet, entre ejecuciones: restaurarlos desde cero eran entre
       # uno y dos minutos por job. La clave cambia con cualquier proyecto, así
       # que una dependencia nueva nunca se queda fuera.
-      - name: Recuperar paquetes NuGet
+      #
+      # Va también ~/.m2: ahí deja IKVM el driver JDBC de Informix que baja de
+      # Maven Central. Un tropiezo de Maven Central rompió el CI del PR 99 con
+      # «could not be resolved … (absent)» aunque el archivo existía; con la
+      # caché, solo se descarga cuando cambian los proyectos.
+      - name: Recuperar paquetes NuGet y Maven
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ~/.nuget/packages
-          key: nuget-${{ runner.os }}-${{ github.job }}-${{ matrix.rid || 'todos' }}-${{ hashFiles('backend/**/*.csproj', 'backend/**/Directory.*.props', 'global.json') }}
+          path: |
+            ~/.nuget/packages
+            ~/.m2/repository
+          key: nuget-m2-${{ runner.os }}-${{ github.job }}-${{ matrix.rid || 'todos' }}-${{ hashFiles('backend/**/*.csproj', 'backend/**/Directory.*.props', 'global.json') }}
           restore-keys: |
-            nuget-${{ runner.os }}-${{ github.job }}-${{ matrix.rid || 'todos' }}-
+            nuget-m2-${{ runner.os }}-${{ github.job }}-${{ matrix.rid || 'todos' }}-
 
       # El mismo Rust que instala la publicación: la clave de la caché lleva la
       # versión de rustc, y con la que trae el runner no coincidirían nunca.
