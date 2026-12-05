@@ -49,6 +49,41 @@ jobs:
       - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
         with:
           dotnet-version: '10.0.x'
+
+      # Los paquetes NuGet, entre ejecuciones: restaurarlos desde cero eran entre
+      # uno y dos minutos por job. La clave cambia con cualquier proyecto, así
+      # que una dependencia nueva nunca se queda fuera.
+      #
+      # Va también ~/.m2: ahí deja IKVM el driver JDBC de Informix que baja de
+      # Maven Central. Un tropiezo de Maven Central rompió el CI del PR 99 con
+      # «could not be resolved … (absent)» aunque el archivo existía; con la
+      # caché, solo se descarga cuando cambian los proyectos.
+      - name: Recuperar paquetes NuGet y Maven
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.nuget/packages
+            ~/.m2/repository
+          key: nuget-m2-${{ runner.os }}-${{ github.job }}-${{ matrix.rid || 'todos' }}-${{ hashFiles('backend/**/*.csproj', 'backend/**/Directory.*.props', 'global.json') }}
+          restore-keys: |
+            nuget-m2-${{ runner.os }}-${{ github.job }}-${{ matrix.rid || 'todos' }}-
+
+      # El mismo Rust que instala la publicación: la clave de la caché lleva la
+      # versión de rustc, y con la que trae el runner no coincidirían nunca.
+      - name: Instalar Rust
+        uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # rama stable, 3-9-2026
+        with:
+          toolchain: stable
+
+      # Comparte la compilación con la publicación (`shared-key`): es el mismo
+      # Windows y el mismo perfil release, y la publicación solo la lee.
+      - name: Recuperar compilación de Rust
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: shells/desktop-tauri -> target
+          cache-bin: false
+          shared-key: windows-release
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '22'
@@ -70,8 +105,36 @@ jobs:
           ./build/tests/release-verificacion.ps1
           ./build/tests/ci-release.ps1
       - name: Preparar API y frontend de Comunidad
+        id: preparar
         shell: pwsh
         run: ./build/scripts/package.ps1 -Community -SkipInstaller
+      # Casi siempre que esto falla es un PR de Dependabot que sube un paquete
+      # sin ficha de avisos. El job sigue en rojo —la ficha hace falta—, pero el
+      # resumen de la ejecución trae el borrador y el comando para añadirla, en
+      # vez de solo «Faltan avisos de la versión exacta…».
+      #
+      # No comenta en el PR ni hace commit a propósito: eso pediría un token con
+      # escritura en un job que ejecuta las dependencias que el PR propone.
+      - name: Preparar el borrador de los avisos que faltan
+        if: failure() && steps.preparar.outcome == 'failure'
+        shell: pwsh
+        run: |
+          $deps = 'shells/desktop-tauri/api/Druse.Host.LocalApi.deps.json'
+          if (-not (Test-Path $deps)) {
+            '## Comunidad no llegó a publicar la API' >> $env:GITHUB_STEP_SUMMARY
+            'El fallo es anterior a los avisos: mira el paso «Preparar API y frontend de Comunidad».' >> $env:GITHUB_STEP_SUMMARY
+            exit 0
+          }
+          node build/scripts/borrador-avisos-nuget.cjs --deps $deps --salida artifacts/borrador-avisos
+          Get-Content artifacts/borrador-avisos/resumen.md >> $env:GITHUB_STEP_SUMMARY
+      - name: Conservar el borrador de avisos
+        if: failure() && steps.preparar.outcome == 'failure'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: borrador-avisos-${{ github.sha }}
+          path: artifacts/borrador-avisos/**
+          if-no-files-found: ignore
+          retention-days: 14
       - name: Probar independencia y consulta SQLite
         shell: pwsh
         run: ./build/tests/comunidad-publicada.ps1

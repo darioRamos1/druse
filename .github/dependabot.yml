@@ -8,6 +8,12 @@
 # Las actualizaciones van agrupadas a propósito. Cinco ecosistemas sueltos
 # generan tantos PR sueltos que se dejan de leer, que es la forma habitual de
 # que esto acabe apagado.
+#
+# Y van una vez al mes, salvo las acciones. Cada PR de NuGet o de Rust que toca
+# lo que viaja en Comunidad necesita sus fichas de avisos antes de ponerse en
+# verde; con PR semanales eso era la mitad de los fallos de CI. Los avisos de
+# seguridad de Dependabot no esperan a este calendario: llegan en cuanto salen.
+# Las acciones siguen semanales porque son las que corren con los secretos.
 version: 2
 
 updates:
@@ -24,7 +30,7 @@ updates:
   - package-ecosystem: npm
     directory: /frontend
     schedule:
-      interval: weekly
+      interval: monthly
     groups:
       angular:
         patterns: ['@angular*', 'zone.js', 'rxjs', 'typescript']
@@ -47,7 +53,7 @@ updates:
   - package-ecosystem: npm
     directory: /e2e
     schedule:
-      interval: weekly
+      interval: monthly
     groups:
       pruebas:
         patterns: ['*']
@@ -60,7 +66,7 @@ updates:
       - /backend/src/*
       - /backend/tests/*
     schedule:
-      interval: weekly
+      interval: monthly
     groups:
       backend:
         patterns: ['*']
@@ -76,7 +82,7 @@ updates:
   - package-ecosystem: cargo
     directory: /shells/desktop-tauri
     schedule:
-      interval: weekly
+      interval: monthly
     groups:
       envoltorio:
         patterns: ['*']

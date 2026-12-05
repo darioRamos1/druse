@@ -48,6 +48,7 @@ Desde `frontend/`:
 
 ```powershell
 npx tsc -p tsconfig.app.json --noEmit
+npm run format:check
 node ../build/scripts/check-i18n.mjs
 npx ng test --watch=false --include='src/app/core/whats-new/**/*.spec.ts'
 ```
