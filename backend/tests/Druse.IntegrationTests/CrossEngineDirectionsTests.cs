@@ -85,7 +85,7 @@ public sealed class CrossEngineDirectionsTests(DruseApiFactory factory)
             }
 
             // 2. La tabla se crea al otro lado con esos tipos.
-            var created = await client.PostAsJsonAsync("/api/transfers/target", request);
+            var created = await CrearDestinoAsync(client, request);
 
             Assert.True(
                 created.IsSuccessStatusCode,
@@ -114,6 +114,42 @@ public sealed class CrossEngineDirectionsTests(DruseApiFactory factory)
     // -----------------------------------------------------------------------
     // Andamiaje
     // -----------------------------------------------------------------------
+
+    /// <summary>
+    /// Crea la tabla de destino, con un reintento si Informix tenía el catálogo bloqueado.
+    ///
+    /// Las clases de prueba corren en paralelo, y varias crean y borran tablas
+    /// en la misma base de Informix. Su modo de bloqueo por omisión no espera:
+    /// si otra prueba está escribiendo en `sysindices`, el `CREATE TABLE` falla
+    /// al momento con «-144 ISAM error: key value locked». Pasó en el CI del
+    /// 5 de diciembre de 2026 sin que nada estuviera roto. Druse deshace la
+    /// creación fallida («reverted»), así que repetirla es seguro; cualquier
+    /// otro error se devuelve tal cual, sin reintentar.
+    /// </summary>
+    private static async Task<HttpResponseMessage> CrearDestinoAsync(
+        HttpClient client,
+        object request)
+    {
+        for (var intento = 1; ; intento++)
+        {
+            var created = await client.PostAsJsonAsync("/api/transfers/target", request);
+
+            if (created.IsSuccessStatusCode || intento == 3)
+            {
+                return created;
+            }
+
+            var cuerpo = await created.Content.ReadAsStringAsync();
+
+            if (!cuerpo.Contains("key value locked", StringComparison.OrdinalIgnoreCase))
+            {
+                return created;
+            }
+
+            created.Dispose();
+            await Task.Delay(TimeSpan.FromSeconds(intento));
+        }
+    }
 
     /// <summary>
     /// Abre una sesión, o devuelve nulo si ese motor no está levantado.
