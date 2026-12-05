@@ -557,6 +557,7 @@
   "whatsNew.v1_31_2.paletteHomonyms": "Tables with the same name show their connection, database and schema next to the name, and identical tabs show their position and the first line of their SQL.",
   "valueInput.backToPicker": "Back to the type picker",
   "valueInput.freeText": "Type it by hand, for expressions like CURRENT_TIMESTAMP",
+  "whatsNew.v1_32_1.aboutSpacing": "In Preferences → About, the text under “Save diagnostics…” no longer overlaps the button and sits apart from updates.",
   "whatsNew.v1_32_0.explainSelection": "“Explain selection”: select part of a query and ask the assistant to explain it; only that fragment is attached, with a summary you review before sending.",
   "whatsNew.v1_32_0.joinTables": "The assistant offers “Help me join tables” and a link to the visual composer, even with no provider configured; Escape also closes it from its toolbar button.",
   "whatsNew.v1_32_0.countRows": "Reports: with data that has no numeric columns, “Compare categories” suggests counting rows and groups by the text column that repeats the most.",

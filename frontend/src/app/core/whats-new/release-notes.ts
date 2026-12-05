@@ -18,6 +18,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    version: '1.32.1',
+    date: '2026-12-05',
+    items: ['whatsNew.v1_32_1.aboutSpacing'],
+  },
+  {
     version: '1.32.0',
     date: '2026-12-04',
     items: [

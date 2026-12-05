@@ -291,6 +291,23 @@
   }
 }
 
+// El diagnóstico va dentro de la sección de actualizaciones, pero es otra cosa:
+// una línea lo separa del «Buscar actualizaciones», que antes parecía su título.
+// Repite el hueco de `.section` porque `section__hint` sube 4 px contando con
+// él; en un bloque sin hueco, el texto se montaba sobre el botón.
+.diagnostics {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 4px;
+  padding-top: 14px;
+  border-top: 1px solid var(--dr-border);
+
+  > button {
+    align-self: flex-start;
+  }
+}
+
 .release {
   &__head {
     display: flex;

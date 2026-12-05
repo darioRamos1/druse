@@ -557,6 +557,7 @@
   "whatsNew.v1_31_2.paletteHomonyms": "Las tablas con el mismo nombre muestran su conexión, base y esquema junto al nombre, y las pestañas iguales su posición y la primera línea de su SQL.",
   "valueInput.backToPicker": "Volver al selector del tipo",
   "valueInput.freeText": "Escribir a mano, para expresiones como CURRENT_TIMESTAMP",
+  "whatsNew.v1_32_1.aboutSpacing": "En Preferencias → Acerca de, el texto de «Guardar diagnóstico…» ya no se monta sobre el botón y queda separado de las actualizaciones.",
   "whatsNew.v1_32_0.explainSelection": "«Explicar selección»: selecciona parte de una consulta y pide al asistente que la explique; solo se adjunta ese fragmento, con un resumen que revisas antes de enviar.",
   "whatsNew.v1_32_0.joinTables": "El asistente ofrece «Ayúdame a unir tablas» y un enlace al compositor visual, incluso sin proveedor configurado; Escape lo cierra también desde su botón de la barra.",
   "whatsNew.v1_32_0.countRows": "Reportes: con datos sin columnas numéricas, «Comparar categorías» propone contar filas y agrupa por la columna de texto que más se repite.",
