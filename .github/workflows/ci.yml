@@ -33,6 +33,22 @@ on:
       - 'THIRD_PARTY_NOTICES.md'
       - 'docs/terceros/**'
       - '.gitattributes'
+  # También en los PR. Antes solo corría al llegar a main, y un formato roto o
+  # una e2e en rojo se descubría ya integrado: main quedaba en rojo y la
+  # publicación automática se paraba hasta el arreglo. Ahora se ve en el PR.
+  pull_request:
+    paths:
+      - 'backend/**'
+      - 'frontend/**'
+      - 'e2e/**'
+      - 'shells/desktop-tauri/**'
+      - 'build/**'
+      - '.github/workflows/**'
+      - 'LICENSE'
+      - 'COPYRIGHT'
+      - 'THIRD_PARTY_NOTICES.md'
+      - 'docs/terceros/**'
+      - '.gitattributes'
   workflow_dispatch:
     inputs:
       completo:
@@ -495,6 +511,9 @@ jobs:
 
       - name: Descargas de la landing sin enlaces a paquetes incompletos
         run: node --test build/tests/descargas-web.cjs build/tests/novedades-web.cjs
+
+      - name: Borrador de fichas de avisos NuGet
+        run: node --test build/tests/borrador-avisos-nuget.cjs
 
       - name: Puertos de las bases de prueba (PowerShell)
         shell: pwsh

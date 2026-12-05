@@ -31,4 +31,10 @@ Un documento modificado, una ruta fuera del expediente, una copia previa mezclad
 ./build/scripts/package.ps1 -Community
 ```
 
+Cuando falta una ficha, el CI de Comunidad deja en el resumen de la ejecución un borrador preparado por `build/scripts/borrador-avisos-nuget.cjs`. El guion parte de la ficha anterior del mismo componente: descarga el `.nupkg`, lee el commit del `nuspec`, obtiene los textos de ese commit y comprueba sus hashes y su blob de Git. Con `--aplicar` añade al índice solo las fichas cuyos textos coinciden byte a byte con los ya conservados. Si un texto cambia, si cambia la licencia declarada o el repositorio, o si la procedencia no es un commit, la ficha queda fuera y hay que revisarla a mano. La actualización se sigue anotando aquí y en `docs/revisiones/`.
+
+```powershell
+node build/scripts/borrador-avisos-nuget.cjs --deps shells/desktop-tauri/api/Druse.Host.LocalApi.deps.json --aplicar
+```
+
 El expediente no acredita autenticidad de todos los paquetes ni cubre Rust, WebView2 o NSIS. La licencia separada de SNI está incluida, pero su aceptación por SignPath sigue pendiente. Permanecen abiertas la procedencia completa, obligaciones de código fuente y avisos por archivo, pruebas de Windows limpio y la solicitud formal.

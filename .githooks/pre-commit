@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Comprueba el formato de Prettier de lo que va en el commit, antes de que salga
+# de este equipo.
+#
+# El CI ya lo comprueba, pero allí llega tarde: entre noviembre y diciembre de
+# 2026 cinco ejecuciones de main se pusieron en rojo solo por formato, y con
+# main en rojo no se publica. Aquí cuesta un segundo y se arregla con
+# `npm run format` desde frontend/.
+#
+# Mira solo los archivos del frontend que Prettier vigila en `format:check`
+# (src/**/*.{ts,html,scss,json}). Comprueba el archivo tal como está en disco,
+# no la versión preparada: con un `git add -p` parcial podría diferir, y en ese
+# caso el CI sigue siendo la red de seguridad.
+#
+# Lo activa `npm install` en frontend/ (script `prepare`). Para saltarlo una
+# vez, `git commit --no-verify`; el CI lo volverá a comprobar.
+
+set -u
+raiz="$(git rev-parse --show-toplevel)"
+cd "$raiz" || exit 0
+
+archivos=()
+while IFS= read -r -d '' archivo; do
+  case "$archivo" in
+    frontend/src/*.ts | frontend/src/*.html | frontend/src/*.scss | frontend/src/*.json)
+      archivos+=("${archivo#frontend/}")
+      ;;
+  esac
+done < <(git diff --cached --name-only --diff-filter=ACMR -z)
+
+[ "${#archivos[@]}" -eq 0 ] && exit 0
+
+prettier="frontend/node_modules/.bin/prettier"
+if [ ! -x "$prettier" ] && [ ! -f "$prettier.cmd" ]; then
+  echo "Aviso: no se comprobó el formato porque falta Prettier (npm ci en frontend/)." >&2
+  exit 0
+fi
+
+cd frontend || exit 0
+if ! node_modules/.bin/prettier --check "${archivos[@]}"; then
+  echo >&2
+  echo "El formato de estos archivos no es el de Prettier." >&2
+  echo "Arréglalo con «npm run format» en frontend/ y vuelve a añadirlos." >&2
+  exit 1
+fi
