@@ -92,6 +92,17 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
+      # Los paquetes NuGet, entre ejecuciones: restaurarlos desde cero eran entre
+      # uno y dos minutos por job. La clave cambia con cualquier proyecto, así
+      # que una dependencia nueva nunca se queda fuera.
+      - name: Recuperar paquetes NuGet
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ github.job }}-${{ matrix.rid || 'todos' }}-${{ hashFiles('backend/**/*.csproj', 'backend/**/Directory.*.props', 'global.json') }}
+          restore-keys: |
+            nuget-${{ runner.os }}-${{ github.job }}-${{ matrix.rid || 'todos' }}-
+
       # El clidriver de IBM —el que usa Informix— depende de libxml2, que es del
       # sistema y no viaja en el paquete. Sin ella la carga falla y la excepción
       # se lleva por delante el proceso de pruebas entero, no solo las suyas.
@@ -230,6 +241,17 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
+      # Los paquetes NuGet, entre ejecuciones: restaurarlos desde cero eran entre
+      # uno y dos minutos por job. La clave cambia con cualquier proyecto, así
+      # que una dependencia nueva nunca se queda fuera.
+      - name: Recuperar paquetes NuGet
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ github.job }}-${{ matrix.rid || 'todos' }}-${{ hashFiles('backend/**/*.csproj', 'backend/**/Directory.*.props', 'global.json') }}
+          restore-keys: |
+            nuget-${{ runner.os }}-${{ github.job }}-${{ matrix.rid || 'todos' }}-
+
       # El clidriver de IBM depende de libxml2, que es del sistema y no viaja en
       # el paquete: sin ella la carga falla y la excepción se lleva por delante
       # el proceso de pruebas entero, no solo las de Informix.
@@ -341,10 +363,19 @@ jobs:
   # Solo en Linux. Un E2E por sistema operativo triplicaría el tiempo para
   # comprobar tres veces lo mismo: lo que aquí se ejercita es la aplicación, no
   # el sistema debajo.
+  #
+  # Repartido en tres runners. Dentro de cada uno sigue yendo de una en una
+  # (`workers: 1`, por el backend y la base compartidos), pero cada parte tiene
+  # su backend y sus contenedores, así que no se pisan entre ellas. Eran ocho
+  # minutos de pruebas en serie; así cada parte tarda menos de la mitad.
   e2e:
-    name: Punta a punta (PostgreSQL, SQL Server, Oracle y SQLite)
+    name: Punta a punta ${{ matrix.parte }}/3 (PostgreSQL, SQL Server, Oracle y SQLite)
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [1, 2, 3]
 
     services:
       postgres:
@@ -423,6 +454,17 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
+      # Los paquetes NuGet, entre ejecuciones: restaurarlos desde cero eran entre
+      # uno y dos minutos por job. La clave cambia con cualquier proyecto, así
+      # que una dependencia nueva nunca se queda fuera.
+      - name: Recuperar paquetes NuGet
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ github.job }}-${{ matrix.rid || 'todos' }}-${{ hashFiles('backend/**/*.csproj', 'backend/**/Directory.*.props', 'global.json') }}
+          restore-keys: |
+            nuget-${{ runner.os }}-${{ github.job }}-${{ matrix.rid || 'todos' }}-
+
       - name: Instalar Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -456,7 +498,7 @@ jobs:
       - name: Probar
         working-directory: e2e
         timeout-minutes: 20
-        run: npm test
+        run: npm test -- --shard=${{ matrix.parte }}/3
 
       # El informe solo sirve cuando algo falló, y entonces es lo primero que se
       # mira: trae la traza, la captura y el vídeo del momento exacto.
@@ -464,7 +506,7 @@ jobs:
         if: failure() || cancelled()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: e2e-informe
+          name: e2e-informe-${{ matrix.parte }}
           path: |
             e2e/playwright-report/**
             e2e/test-results/**
@@ -587,6 +629,17 @@ jobs:
           toolchain: stable
           components: rustfmt, clippy
 
+      # Las dependencias de Rust ya compiladas. Sin esto cada job recompilaba
+      # Tauri entero: cerca de cinco minutos en Windows. Solo main guarda; los
+      # PR leen lo de main y no llenan la cuota con cachés de una sola rama.
+      # `cache-bin: false` porque el CLI de Tauri tiene su propia caché.
+      - name: Recuperar compilación de Rust
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: shells/desktop-tauri -> target
+          cache-bin: false
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
       - name: Dependencias de Tauri en Linux
         if: matrix.os == 'ubuntu-24.04'
         run: |
@@ -652,6 +705,17 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
+      # Los paquetes NuGet, entre ejecuciones: restaurarlos desde cero eran entre
+      # uno y dos minutos por job. La clave cambia con cualquier proyecto, así
+      # que una dependencia nueva nunca se queda fuera.
+      - name: Recuperar paquetes NuGet
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ github.job }}-${{ matrix.rid || 'todos' }}-${{ hashFiles('backend/**/*.csproj', 'backend/**/Directory.*.props', 'global.json') }}
+          restore-keys: |
+            nuget-${{ runner.os }}-${{ github.job }}-${{ matrix.rid || 'todos' }}-
+
       - name: Publicar API
         run: >
           dotnet publish backend/src/Druse.Host.LocalApi
@@ -669,17 +733,23 @@ jobs:
   # aplicación, no para repartirla.
   paquete-de-escritorio:
     name: Paquete de escritorio (${{ matrix.rid }})
+    if: github.event.inputs.completo == 'true'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        # El instalador de macOS solo puede construirse en macOS, y eso son
-        # diez minutos de cuota por cada minuto real. Va al recorrido completo;
-        # el de Linux sigue en cada push.
-        include: >-
-          ${{ fromJSON((github.event.inputs.completo == 'true')
-          && '[{"os":"ubuntu-24.04","rid":"linux-x64","bundles":"deb,appimage"},{"os":"macos-latest","rid":"osx-arm64","bundles":"dmg,app"}]'
-          || '[{"os":"ubuntu-24.04","rid":"linux-x64","bundles":"deb,appimage"}]') }}
+        # Los dos, solo en el recorrido completo. El de macOS cuesta diez
+        # minutos de cuota por cada minuto real; el de Linux eran ocho minutos
+        # en cada push, el job más largo una vez repartidas las e2e, para un
+        # paquete que todavía no se reparte. Que la API de Linux se publica lo
+        # sigue comprobando «Publicación autocontenida» en cada push.
+        include:
+          - os: ubuntu-24.04
+            rid: linux-x64
+            bundles: deb,appimage
+          - os: macos-latest
+            rid: osx-arm64
+            bundles: dmg,app
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -689,10 +759,28 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
+      # Los paquetes NuGet, entre ejecuciones: restaurarlos desde cero eran entre
+      # uno y dos minutos por job. La clave cambia con cualquier proyecto, así
+      # que una dependencia nueva nunca se queda fuera.
+      - name: Recuperar paquetes NuGet
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ github.job }}-${{ matrix.rid || 'todos' }}-${{ hashFiles('backend/**/*.csproj', 'backend/**/Directory.*.props', 'global.json') }}
+          restore-keys: |
+            nuget-${{ runner.os }}-${{ github.job }}-${{ matrix.rid || 'todos' }}-
+
       - name: Instalar Rust
         uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # rama stable, 3-9-2026
         with:
           toolchain: stable
+
+      - name: Recuperar compilación de Rust
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: shells/desktop-tauri -> target
+          cache-bin: false
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       # `libfuse2` es para el AppImage y no para Tauri: linuxdeploy se empaqueta
       # a sí mismo como AppImage y necesita FUSE 2 para arrancar. Sin él la

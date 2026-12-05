@@ -89,6 +89,17 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
+      # Los paquetes NuGet, entre ejecuciones: restaurarlos desde cero eran entre
+      # uno y dos minutos por job. La clave cambia con cualquier proyecto, así
+      # que una dependencia nueva nunca se queda fuera.
+      - name: Recuperar paquetes NuGet
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ github.job }}-${{ matrix.rid || 'todos' }}-${{ hashFiles('backend/**/*.csproj', 'backend/**/Directory.*.props', 'global.json') }}
+          restore-keys: |
+            nuget-${{ runner.os }}-${{ github.job }}-${{ matrix.rid || 'todos' }}-
+
       - name: Instalar Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -100,6 +111,17 @@ jobs:
         uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # rama stable, 3-9-2026
         with:
           toolchain: stable
+
+      # Lee la compilación que Comunidad guardó en main para este mismo Windows
+      # y nunca escribe: lo que entra en un paquete firmado no deja rastro que
+      # otra ejecución pueda reutilizar.
+      - name: Recuperar compilación de Rust
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: shells/desktop-tauri -> target
+          cache-bin: false
+          shared-key: windows-release
+          save-if: false
 
       - name: Instalar dependencias del frontend
         working-directory: frontend
